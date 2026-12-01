@@ -79,7 +79,7 @@ fi
 (cd bindings/react-native && npm version "$new" --no-git-tag-version --allow-same-version >/dev/null)
 # pub.dev 要求 CHANGELOG 有这个版本的一节。没写时补一条指向发布说明的链接。
 if ! grep -qx "## $new" $changelog; then
-	NOTE="- 见 [v$new 的发布说明](https://github.com/beilunyang/openhongguo/releases/tag/v$new)。" NEW=$new \
+	NOTE="- 见 [v$new 的发布说明](https://github.com/xiaobei206/openhongguo/releases/tag/v$new)。" NEW=$new \
 		perl -0pi -e 's/^/## $ENV{NEW}\n\n$ENV{NOTE}\n\n/' $changelog
 fi
 echo "version $old -> $new"
