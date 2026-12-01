@@ -57,7 +57,6 @@ field bindings/mobile/README.md '从 ' ' 开始'
 field bindings/mobile/README.md 'from: "' '")'
 field Package.swift 'from: "' '")'
 field Package.swift 'releases/download/v' '/OpenhongguoCore'
-field README.md 'openhongguo:' '")'
 field README.md 'from: "' '")'
 
 lock=bindings/react-native/package-lock.json
