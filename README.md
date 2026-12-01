@@ -10,7 +10,7 @@
 [![npm downloads](https://img.shields.io/npm/d18m/openhongguo?label=npm%20downloads)](https://www.npmjs.com/package/openhongguo)
 [![react-native downloads](https://img.shields.io/npm/d18m/react-native-openhongguo?label=react-native%20downloads)](https://www.npmjs.com/package/react-native-openhongguo)
 [![pub downloads](https://img.shields.io/pub/dm/openhongguo?label=pub%20downloads)](https://pub.dev/packages/openhongguo)
-[![CLI downloads](https://img.shields.io/github/downloads/beilunyang/openhongguo/total?label=CLI%20downloads)](https://github.com/xiaobei206/openhongguo/releases)
+[![CLI downloads](https://img.shields.io/github/downloads/xiaobei206/openhongguo/total?label=CLI%20downloads)](https://github.com/xiaobei206/openhongguo/releases)
 
 openhongguo 是红果短剧（Hongguo）的非官方 SDK，提供 Go、Node.js、Android、iOS、React Native 和 Flutter 版本。SDK 可以浏览短剧目录、搜索短剧、读取短剧和分集的详情与弹幕，并取得分集的播放地址和内容密钥。
 
@@ -49,7 +49,7 @@ SDK 用匿名设备发送所有请求，不需要登录。Go 以外的 SDK 都�
 | React Native | [`react-native-openhongguo`](https://www.npmjs.com/package/react-native-openhongguo) | `npx expo install react-native-openhongguo` | [bindings/react-native](bindings/react-native/README.md) |
 | Flutter | [`openhongguo`](https://pub.dev/packages/openhongguo) | `flutter pub add openhongguo` | [bindings/flutter](bindings/flutter/README.md) |
 
-本仓库是 `xiaobei206` 维护的独立版本。Swift Package 与 Android AAR 均从本仓库的 GitHub Releases 获取；Go 的模块导入路径暂时保留上游 `github.com/beilunyang/openhongguo`，以兼容现有代码。使用 Go SDK 的项目应通过 `replace` 将该模块指向 `github.com/xiaobei206/openhongguo`，不要误把上游主仓库当成本仓库源码。
+本仓库是 `xiaobei206` 维护的独立版本。Swift Package 与 Android AAR 均从本仓库的 GitHub Releases 获取；Go 的模块导入路径暂时保留 `github.com/beilunyang/openhongguo`，以兼容既有源码。Go 项目使用本 fork 时，在自己的 `go.mod` 中添加 `replace github.com/beilunyang/openhongguo => github.com/xiaobei206/openhongguo vX.Y.Z`，其中 `vX.Y.Z` 选择本仓库的正式 Release tag。这样实际源码仍来自本仓库，不会误用上游主仓库。
 
 ## 要求
 
