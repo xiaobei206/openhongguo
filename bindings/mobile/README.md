@@ -59,14 +59,14 @@ kotlinx-coroutines 会随依赖一起引入。最低系统版本是 Android 5.0�
 如果要在 Xcode 中加入 Swift 包，执行以下步骤：
 
 1. 选择 File > Add Package Dependencies。
-2. 输入 `https://github.com/beilunyang/openhongguo`。
+2. 输入 `https://github.com/xiaobei206/openhongguo`。
 3. 选择版本规则 Up to Next Major Version，从 0.4.0 开始。
 4. 把 `Openhongguo` 加入 App 的 target。
 
 也可以在 `Package.swift` 中加入依赖：
 
 ```swift
-.package(url: "https://github.com/beilunyang/openhongguo.git", from: "0.4.0")
+.package(url: "https://github.com/xiaobei206/openhongguo.git", from: "0.4.0")
 ```
 
 Swift 包从 GitHub Release 下载 Go 编译出的 xcframework。最低系统版本是 iOS 13 和 macOS 11。
@@ -228,7 +228,7 @@ for try await series in client.searchAll("末世", maxPages: 3) {
 | `retryAttempts` | 可重试的失败的最多尝试次数。默认值是 3 |
 | `deviceResets` | 设备被拒或播放返回空结果时，一次调用最多更换几台匿名设备。默认值是 2，0 表示关闭 |
 | `device` | 新匿名设备的机型。空字段使用默认值（小米 14） |
-| `signerUrl` | openhongguo-signer 签名服务的地址，例如 `https://signer.example.com`。不填时用内置的签名实现；填了以后，请求签名交给签名服务，不可用时报 `SIGNER_UNAVAILABLE`，不会回退到内置签名。见[选择签名方式](https://github.com/beilunyang/openhongguo#选择签名方式) |
+| `signerUrl` | openhongguo-signer 签名服务的地址，例如 `https://signer.example.com`。不填时用内置的签名实现；填了以后，请求签名交给签名服务，不可用时报 `SIGNER_UNAVAILABLE`，不会回退到内置签名。见[选择签名方式](https://github.com/xiaobei206/openhongguo#选择签名方式) |
 | `signerToken` | 签名服务的 token。服务端设置了 `SIGNER_TOKEN` 时才需要 |
 | `logger` | 接收诊断日志的函数。日志中的 URL 已经脱敏 |
 
