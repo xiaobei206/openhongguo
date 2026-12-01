@@ -1,7 +1,6 @@
-# Publishes a tagged release to every package registry. prepare-release.yml
-# pushes the tag after a reviewer approves it, and attaches the native
-# libraries to the GitHub Release; the packages here take them from there
-# instead of building the Go core again.
+# Optional manual publishing to external registries. These package names and
+# coordinates were inherited from upstream; never run this workflow until
+# the fork has confirmed ownership and credentials for each registry.
 #
 # npm and pub.dev trust this workflow through OIDC, with no tokens; Maven
 # Central takes a Central Portal token and a GPG key from the publish
@@ -10,8 +9,11 @@
 name: publish
 
 on:
-  push:
-    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing Release tag to publish externally, such as v0.4.1
+        required: true
 
 concurrency:
   group: publish-${{ github.ref }}
@@ -21,7 +23,7 @@ permissions:
   contents: read
 
 env:
-  VERSION: ${{ github.ref_name }}
+  VERSION: ${{ inputs.tag }}
 
 jobs:
   # Checks the tagged commit's versions and waits for prepare-release.yml to
