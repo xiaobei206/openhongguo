@@ -5,12 +5,12 @@
 [![npm react-native](https://img.shields.io/npm/v/react-native-openhongguo?label=npm%20react-native)](https://www.npmjs.com/package/react-native-openhongguo)
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.beilunyang/openhongguo)](https://central.sonatype.com/artifact/io.github.beilunyang/openhongguo)
 [![pub.dev](https://img.shields.io/pub/v/openhongguo)](https://pub.dev/packages/openhongguo)
-[![CI](https://github.com/beilunyang/openhongguo/actions/workflows/ci.yml/badge.svg)](https://github.com/beilunyang/openhongguo/actions/workflows/ci.yml)
+[![CI](https://github.com/xiaobei206/openhongguo/actions/workflows/ci.yml/badge.svg)](https://github.com/xiaobei206/openhongguo/actions/workflows/ci.yml)
 
 [![npm downloads](https://img.shields.io/npm/d18m/openhongguo?label=npm%20downloads)](https://www.npmjs.com/package/openhongguo)
 [![react-native downloads](https://img.shields.io/npm/d18m/react-native-openhongguo?label=react-native%20downloads)](https://www.npmjs.com/package/react-native-openhongguo)
 [![pub downloads](https://img.shields.io/pub/dm/openhongguo?label=pub%20downloads)](https://pub.dev/packages/openhongguo)
-[![CLI downloads](https://img.shields.io/github/downloads/beilunyang/openhongguo/total?label=CLI%20downloads)](https://github.com/beilunyang/openhongguo/releases)
+[![CLI downloads](https://img.shields.io/github/downloads/beilunyang/openhongguo/total?label=CLI%20downloads)](https://github.com/xiaobei206/openhongguo/releases)
 
 openhongguo 是红果短剧（Hongguo）的非官方 SDK，提供 Go、Node.js、Android、iOS、React Native 和 Flutter 版本。SDK 可以浏览短剧目录、搜索短剧、读取短剧和分集的详情与弹幕，并取得分集的播放地址和内容密钥。
 
@@ -44,10 +44,12 @@ SDK 用匿名设备发送所有请求，不需要登录。Go 以外的 SDK 都�
 |---|---|---|---|
 | Go | [`github.com/beilunyang/openhongguo`](https://pkg.go.dev/github.com/beilunyang/openhongguo/sdk) | `go get github.com/beilunyang/openhongguo@latest` | 本文 |
 | Node.js | [`openhongguo`](https://www.npmjs.com/package/openhongguo) | `npm install openhongguo` | [bindings/node](bindings/node/README.md) |
-| Android（Kotlin） | [`io.github.beilunyang:openhongguo`](https://central.sonatype.com/artifact/io.github.beilunyang/openhongguo) | `implementation("io.github.beilunyang:openhongguo:0.4.0")` | [bindings/mobile](bindings/mobile/README.md) |
-| iOS / macOS（Swift） | Swift Package | `.package(url: "https://github.com/beilunyang/openhongguo.git", from: "0.4.0")` | [bindings/mobile](bindings/mobile/README.md) |
+| Android（Kotlin） | 本仓库 Release 的 `openhongguo-android.aar` | `implementation(files("libs/openhongguo-android.aar"))` | [bindings/mobile](bindings/mobile/README.md) |
+| iOS / macOS（Swift） | Swift Package | `.package(url: "https://github.com/xiaobei206/openhongguo.git", from: "0.4.0")` | [bindings/mobile](bindings/mobile/README.md) |
 | React Native | [`react-native-openhongguo`](https://www.npmjs.com/package/react-native-openhongguo) | `npx expo install react-native-openhongguo` | [bindings/react-native](bindings/react-native/README.md) |
 | Flutter | [`openhongguo`](https://pub.dev/packages/openhongguo) | `flutter pub add openhongguo` | [bindings/flutter](bindings/flutter/README.md) |
+
+本仓库是 `xiaobei206` 维护的独立版本。Swift Package 与 Android AAR 均从本仓库的 GitHub Releases 获取；Go 的模块导入路径暂时保留上游 `github.com/beilunyang/openhongguo`，以兼容现有代码。使用 Go SDK 的项目应通过 `replace` 将该模块指向 `github.com/xiaobei206/openhongguo`，不要误把上游主仓库当成本仓库源码。
 
 ## 要求
 
@@ -404,7 +406,7 @@ openhongguo-cli 是用 SDK 写的命令行工具，命令名是 `ohg`。它演�
 
 | 安装方式 | 说明 |
 |---|---|
-| 下载二进制 | 从 [GitHub Releases](https://github.com/beilunyang/openhongguo/releases) 下载对应平台的 `openhongguo-cli_*` 压缩包，有 macOS、Linux 和 Windows 的 amd64 与 arm64 版本 |
+| 下载二进制 | 从 [GitHub Releases](https://github.com/xiaobei206/openhongguo/releases) 下载对应平台的 `openhongguo-cli_*` 压缩包，有 macOS、Linux 和 Windows 的 amd64 与 arm64 版本 |
 | `go install` | `go install github.com/beilunyang/openhongguo/cmd/ohg@latest` |
 | 从源码构建 | `go build -o bin/ohg ./cmd/ohg` |
 
