@@ -1,20 +1,18 @@
-# Prepares and tags a release. Run it by hand on main with a version.
+# Builds and publishes our GitHub Release. A deliberate change to
+# .release-version on main makes a real release; workflow_dispatch keeps a
+# dry-run path for checking a version before publishing.
 #
-# The build job sets every platform's version, builds the native libraries
-# once, runs the tests, and writes the xcframework's checksum into
-# Package.swift. Nothing leaves the run until the tag job, which waits for
-# approval in the release environment and then commits, tags, pushes, and
-# creates the GitHub Release with the xcframework zip and the native
-# libraries. The tag push starts publish.yml and the Release starts
-# release.yml. A dry run stops after the build job and keeps its output as an
-# artifact.
-#
-# The tag job pushes with RELEASE_TOKEN, a fine-grained token for this
-# repository with Contents read and write: a push made with GITHUB_TOKEN
-# starts no other workflow.
+# The build job builds and tests the native libraries once, calculates the
+# XCFramework checksum, and prepares versioned SDK assets. The tag job then
+# commits the generated versions/checksum, pushes the tag, and creates the
+# GitHub Release. It uses the repository GITHUB_TOKEN; it does not publish
+# packages to registries owned by the upstream project.
 name: prepare release
 
 on:
+  push:
+    branches: [main]
+    paths: [".release-version"]
   workflow_dispatch:
     inputs:
       version:
@@ -35,8 +33,6 @@ permissions:
 env:
   # Keep in step with ci.yml.
   GOMOBILE_VERSION: v0.0.0-20261011034528-197770444867
-  VERSION: ${{ inputs.version }}
-  TAG: v${{ inputs.version }}
 
 jobs:
   build:
@@ -100,6 +96,8 @@ jobs:
             bindings/react-native/ios/OpenhongguoCore.xcframework \
             bindings/flutter/android/libs bindings/flutter/android/src/main/jniLibs \
             bindings/flutter/ios/OpenhongguoCore.xcframework
+          cp bindings/mobile/android/build/outputs/aar/openhongguo-release.aar "dist/$TAG/openhongguo-android.aar"
+          (cd "dist/$TAG" && shasum -a 256 OpenhongguoCore.xcframework.zip natives.tgz openhongguo-android.aar > SHA256SUMS.txt)
           git diff > "dist/$TAG/release.patch"
           git diff --stat
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -110,16 +108,19 @@ jobs:
           if-no-files-found: error
 
   tag:
-    if: ${{ !inputs.dry_run }}
+    if: ${{ github.event_name == 'push' || !inputs.dry_run }}
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # Waits for a reviewer's approval; RELEASE_TOKEN is an environment secret.
-    environment: release
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+      TAG: v${{ needs.build.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          token: ${{ secrets.RELEASE_TOKEN }}
+          token: ${{ github.token }}
           persist-credentials: true
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
@@ -137,11 +138,18 @@ jobs:
           git push --atomic origin HEAD:refs/heads/main "refs/tags/$TAG"
       - name: Create the GitHub Release
         env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           # The CHANGELOG section for this version goes first; GitHub's
           # generated notes (PRs, contributors, compare link) follow it.
           awk -v v="## $VERSION" '$0==v{f=1;next} /^## /{f=0} f' bindings/flutter/CHANGELOG.md \
             | sed '/./,$!d' > "$RUNNER_TEMP/notes.md"
-          gh release create "$TAG" dist/OpenhongguoCore.xcframework.zip dist/natives.tgz \
+          gh release create "$TAG" \
+            dist/OpenhongguoCore.xcframework.zip \
+            dist/natives.tgz \
+            dist/openhongguo-android.aar \
+            dist/SHA256SUMS.txt \
             --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" --generate-notes --verify-tag
+          # GITHUB_TOKEN-created releases do not start another workflow.
+          # Dispatch the CLI asset builder explicitly.
+          gh workflow run release.yml --ref main -f tag="$TAG"
