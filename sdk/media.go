@@ -125,30 +125,42 @@ func (c *Client) resolveVideoTab(ctx context.Context, p *DeviceProfile, episodeI
 	}
 	var lastErr error
 	for index, origin := range origins {
-		if err := ctx.Err(); err != nil { return nil, err }
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		query, signed, err := c.playbackSigner.Sign(
 			protocol.VideoTabPairs(episodeID, c.identity(p)), c.clock().UnixMilli(), []byte{}, nil,
 		)
-		if err != nil { return nil, err }
+		if err != nil {
+			return nil, err
+		}
 		// Empty bytes are signing input only; these are POST-only headers.
 		delete(signed, "x-ss-stub")
 		delete(signed, "Content-Type")
 		delete(signed, "Content-Encoding")
 		headers := map[string]string{
 			"User-Agent": protocol.VideoTabUserAgent,
-			"Accept": "application/json; charset=utf-8",
+			"Accept":     "application/json; charset=utf-8",
 		}
-		for name, value := range signed { headers[name] = value }
+		for name, value := range signed {
+			headers[name] = value
+		}
 		if c.logger != nil {
 			c.logger.Printf("playback fallback video_tab attempt=%d/%d host=%s signer=v5 profile=7.4.5.32 body=none signing_digest=md5(empty)",
 				index+1, len(origins), origin)
 		}
 		raw, _, err := c.doRaw(ctx, "GET", origin+protocol.PathVideoTab+"?"+query, headers, nil)
-		if err == nil && len(raw) > 0 { return raw, nil }
+		if err == nil && len(raw) > 0 {
+			return raw, nil
+		}
 		lastErr = err
-		if err != nil && !errors.Is(err, ErrAnonymousLimited) && !playbackRouteUnavailable(err) { return nil, err }
+		if err != nil && !errors.Is(err, ErrAnonymousLimited) && !playbackRouteUnavailable(err) {
+			return nil, err
+		}
 	}
-	if lastErr == nil { lastErr = ErrAnonymousLimited }
+	if lastErr == nil {
+		lastErr = ErrAnonymousLimited
+	}
 	return nil, lastErr
 }
 

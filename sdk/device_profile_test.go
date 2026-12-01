@@ -29,9 +29,13 @@ func TestProfileGenerationIsRandomAndSecretFree(t *testing.T) {
 func TestDeviceProfilePersistsKlinkEGDI(t *testing.T) {
 	before := &DeviceProfile{DeviceID: "device-id", InstallID: "install-id", KlinkEGDI: "server-egdi-value"}
 	encoded, err := json.Marshal(before)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	var after DeviceProfile
-	if err := json.Unmarshal(encoded, &after); err != nil { t.Fatal(err) }
+	if err := json.Unmarshal(encoded, &after); err != nil {
+		t.Fatal(err)
+	}
 	if after.KlinkEGDI != before.KlinkEGDI {
 		t.Fatalf("persisted KlinkEGDI = %q, want %q", after.KlinkEGDI, before.KlinkEGDI)
 	}

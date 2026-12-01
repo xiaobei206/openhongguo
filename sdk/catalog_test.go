@@ -1535,7 +1535,6 @@ func containsPath(paths []string, want string) bool {
 	return false
 }
 
-
 func TestPlaybackBackfillsMissingEGDIWithSameRegisteredIdentity(t *testing.T) {
 	regWithoutEGDI := fixture(t, "register-response.json")
 	regWithEGDI := []byte(strings.TrimSuffix(strings.TrimSpace(string(regWithoutEGDI)), "}") + `, "klink_egdi":"fixture-egdi"}`)

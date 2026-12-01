@@ -1,3 +1,7 @@
+## 1.0.0
+
+- 见 [v1.0.0 的发布说明](https://github.com/xiaobei206/openhongguo/releases/tag/v1.0.0)。
+
 ## 0.4.0
 
 - 新增选项 `signerUrl` 和 `signerToken`（Go 是 `SignerURL`、`SignerToken`），可以把请求签名交给 openhongguo-signer 签名服务。不设时仍用内置签名。签名服务不可用时返回 `SIGNER_UNAVAILABLE`，错误信息带有签名服务给出的原因，不会回退到内置签名。命令行工具用环境变量 `OHG_SIGNER_URL` 和 `OHG_SIGNER_TOKEN`。

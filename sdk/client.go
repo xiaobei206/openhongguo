@@ -190,12 +190,22 @@ func sleepContext(ctx context.Context, wait time.Duration) error {
 }
 
 func (c *Client) doOnce(ctx context.Context, method, rawURL string, headers map[string]string, body []byte, attempt int) ([]byte, map[string]string, error) {
-	if err := refuseCredentialHeaders(headers); err != nil { return nil, nil, err }
-	if headers == nil { headers = map[string]string{} }
-	if _, ok := headers["Accept"]; !ok { headers["Accept"] = "application/json" }
+	if err := refuseCredentialHeaders(headers); err != nil {
+		return nil, nil, err
+	}
+	if headers == nil {
+		headers = map[string]string{}
+	}
+	if _, ok := headers["Accept"]; !ok {
+		headers["Accept"] = "application/json"
+	}
 	req := &Request{Method: method, URL: rawURL, Headers: headers, Body: body}
-	if err := c.authProvider.Apply(ctx, req); err != nil { return nil, nil, err }
-	if err := refuseCredentialHeaders(req.Headers); err != nil { return nil, nil, err }
+	if err := c.authProvider.Apply(ctx, req); err != nil {
+		return nil, nil, err
+	}
+	if err := refuseCredentialHeaders(req.Headers); err != nil {
+		return nil, nil, err
+	}
 
 	started := time.Now()
 	playback := isPlaybackRequest(req.URL)
@@ -211,13 +221,17 @@ func (c *Client) doOnce(ctx context.Context, method, rawURL string, headers map[
 			c.logger.Printf("playback transport_error method=%s url=%s duration_ms=%d error_type=%T",
 				method, protocol.RedactedURL(req.URL), time.Since(started).Milliseconds(), err)
 		}
-		if errors.Is(err, ErrSignerUnavailable) { return nil, nil, err }
+		if errors.Is(err, ErrSignerUnavailable) {
+			return nil, nil, err
+		}
 		return nil, nil, fmt.Errorf("%w: %s", ErrTransport, protocol.RedactedURL(req.URL))
 	}
 	if c.logger != nil {
 		c.logger.Printf("HTTP %s %s -> %d", method, protocol.RedactedURL(req.URL), statusOf(resp))
 	}
-	if resp == nil { return nil, nil, fmt.Errorf("%w: nil response", ErrTransport) }
+	if resp == nil {
+		return nil, nil, fmt.Errorf("%w: nil response", ErrTransport)
+	}
 
 	decodedBytes := -1
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
@@ -232,70 +246,105 @@ func (c *Client) doOnce(ctx context.Context, method, rawURL string, headers map[
 			headerValue(resp.Headers, "Content-Type"), headerValue(resp.Headers, "Content-Encoding"),
 			time.Since(started).Milliseconds(), playbackResultStage(err), safeServerTrace(resp.Headers))
 	}
-	if err != nil { return nil, nil, err }
+	if err != nil {
+		return nil, nil, err
+	}
 	return raw, resp.Cookies, nil
 }
 
 func isPlaybackRequest(rawURL string) bool {
 	u, err := url.Parse(rawURL)
-	if err != nil { return false }
+	if err != nil {
+		return false
+	}
 	return strings.Contains(u.Path, "/player/") || strings.Contains(u.Path, "/video_tab/")
 }
 
 func bodyDigest(body []byte) string {
-	if len(body) == 0 { return "none" }
+	if len(body) == 0 {
+		return "none"
+	}
 	sum := sha256.Sum256(body)
 	return hex.EncodeToString(sum[:6])
 }
 
 func headerValue(headers map[string]string, name string) string {
-	for key, value := range headers { if strings.EqualFold(key, name) { return strings.TrimSpace(value) } }
+	for key, value := range headers {
+		if strings.EqualFold(key, name) {
+			return strings.TrimSpace(value)
+		}
+	}
 	return ""
 }
 
 func signatureFamily(headers map[string]string) string {
 	switch {
-	case headerValue(headers, "x-medusa") != "": return "v5(khronos,helios,medusa)"
-	case headerValue(headers, "x-argus") != "": return "argus"
-	case headerValue(headers, "x-gorgon") != "": return "gorgon"
-	default: return "none_or_other"
+	case headerValue(headers, "x-medusa") != "":
+		return "v5(khronos,helios,medusa)"
+	case headerValue(headers, "x-argus") != "":
+		return "argus"
+	case headerValue(headers, "x-gorgon") != "":
+		return "gorgon"
+	default:
+		return "none_or_other"
 	}
 }
 
 func safeRequestProfile(rawURL string) string {
 	u, err := url.Parse(rawURL)
-	if err != nil { return "unavailable" }
+	if err != nil {
+		return "unavailable"
+	}
 	q := u.Query()
 	keys := []string{"version_code", "version_name", "channel", "device_platform", "device_type", "os_version", "device_level", "video_id_type"}
 	parts := make([]string, 0, len(keys))
-	for _, key := range keys { if value := q.Get(key); value != "" { parts = append(parts, key+"="+value) } }
+	for _, key := range keys {
+		if value := q.Get(key); value != "" {
+			parts = append(parts, key+"="+value)
+		}
+	}
 	return strings.Join(parts, ",")
 }
 
 func safeServerTrace(headers map[string]string) string {
 	keys := []string{"x-tt-logid", "x-tt-trace-id", "x-request-id", "traceparent", "date"}
 	parts := make([]string, 0, len(keys))
-	for _, key := range keys { if value := headerValue(headers, key); value != "" { parts = append(parts, key+"="+value) } }
+	for _, key := range keys {
+		if value := headerValue(headers, key); value != "" {
+			parts = append(parts, key+"="+value)
+		}
+	}
 	return strings.Join(parts, ",")
 }
 
 func byteCount(n int) string {
-	if n < 0 { return "unavailable" }
+	if n < 0 {
+		return "unavailable"
+	}
 	return strconv.Itoa(n)
 }
 
 func playbackResultStage(err error) string {
 	switch {
-	case err == nil: return "decoded_nonempty_response"
-	case errors.Is(err, ErrAnonymousLimited): return "http_success_empty_body"
-	case errors.Is(err, ErrAuthenticationRequired): return "authentication_rejected"
-	case errors.Is(err, ErrRateLimited): return "rate_limited"
-	case errors.Is(err, ErrTransport): return "transport_or_decode_error"
+	case err == nil:
+		return "decoded_nonempty_response"
+	case errors.Is(err, ErrAnonymousLimited):
+		return "http_success_empty_body"
+	case errors.Is(err, ErrAuthenticationRequired):
+		return "authentication_rejected"
+	case errors.Is(err, ErrRateLimited):
+		return "rate_limited"
+	case errors.Is(err, ErrTransport):
+		return "transport_or_decode_error"
 	default:
 		var api *APIError
-		if errors.As(err, &api) { return "http_error" }
+		if errors.As(err, &api) {
+			return "http_error"
+		}
 		var code *CodeError
-		if errors.As(err, &code) { return "server_business_error" }
+		if errors.As(err, &code) {
+			return "server_business_error"
+		}
 		return "parse_or_protocol_error"
 	}
 }
@@ -529,7 +578,7 @@ func (c *Client) identity(p *DeviceProfile) protocol.SearchIdentity {
 	return protocol.SearchIdentity{
 		DeviceID: p.DeviceID, InstallID: p.InstallID, CDID: p.CDID, OpenUDID: p.OpenUDID,
 		KlinkEGDI: p.KlinkEGDI,
-		Device: c.deviceOf(p),
+		Device:    c.deviceOf(p),
 	}
 }
 
@@ -645,7 +694,7 @@ func (c *Client) ensurePlaybackDeviceActivated(ctx context.Context, p *DevicePro
 	}
 	request := &Request{
 		Method: "GET",
-		URL: c.activationOrigin + "/service/2/app_alert_check/?" + q.Encode(),
+		URL:    c.activationOrigin + "/service/2/app_alert_check/?" + q.Encode(),
 		Headers: map[string]string{
 			"User-Agent": protocol.UserAgent(c.deviceOf(p)),
 			"Accept":     "application/json",
@@ -666,6 +715,7 @@ func (c *Client) ensurePlaybackDeviceActivated(ctx context.Context, p *DevicePro
 		c.activatedDeviceID = p.DeviceID
 	}
 }
+
 // deviceOf 返回 p 注册时使用的设备；档案未指定设备时，返回客户端的设备。
 func (c *Client) deviceOf(p *DeviceProfile) model.Device {
 	if p != nil && p.Device != nil {

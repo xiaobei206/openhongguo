@@ -57,12 +57,12 @@ func (s *PlaybackV5Signer) Sign(pairs [][2]string, nowMillis int64, body []byte,
 			ent = *entropy
 		}
 		headers := map[string]string{
-			"x-khronos":    strconv.FormatUint(uint64(ts), 10),
-			"x-gorgon":     xGorgon(query, body, body != nil, ts, ent.GorgonRandom),
-			"x-argus":      base64.StdEncoding.EncodeToString(le32(ts)),
-			"x-ladon":      base64.StdEncoding.EncodeToString(be32(ts)),
-			"x-helios":     playbackV5Helios(ts, ent.HeliosRandom),
-			"x-medusa":     s.medusa(query, queryHash, bodyMD5, ts, nowMillis, ent),
+			"x-khronos":     strconv.FormatUint(uint64(ts), 10),
+			"x-gorgon":      xGorgon(query, body, body != nil, ts, ent.GorgonRandom),
+			"x-argus":       base64.StdEncoding.EncodeToString(le32(ts)),
+			"x-ladon":       base64.StdEncoding.EncodeToString(be32(ts)),
+			"x-helios":      playbackV5Helios(ts, ent.HeliosRandom),
+			"x-medusa":      s.medusa(query, queryHash, bodyMD5, ts, nowMillis, ent),
 			"x-xs-from-web": "0",
 		}
 		if body != nil {
