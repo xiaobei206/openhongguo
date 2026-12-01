@@ -49,7 +49,7 @@ SDK 用匿名设备发送所有请求，不需要登录。Go 以外的 SDK 都�
 | React Native | [`react-native-openhongguo`](https://www.npmjs.com/package/react-native-openhongguo) | `npx expo install react-native-openhongguo` | [bindings/react-native](bindings/react-native/README.md) |
 | Flutter | [`openhongguo`](https://pub.dev/packages/openhongguo) | `flutter pub add openhongguo` | [bindings/flutter](bindings/flutter/README.md) |
 
-本仓库是 `xiaobei206` 维护的独立版本。Swift Package 与 Android AAR 均从本仓库的 GitHub Releases 获取；Go 的模块导入路径暂时保留 `github.com/beilunyang/openhongguo`，以兼容既有源码。Go 项目使用本 fork 时，在自己的 `go.mod` 中添加 `replace github.com/beilunyang/openhongguo => github.com/xiaobei206/openhongguo vX.Y.Z`，其中 `vX.Y.Z` 选择本仓库的正式 Release tag。这样实际源码仍来自本仓库，不会误用上游主仓库。
+本仓库虽然从上游 fork 起步，但自 `v1.0.0` 起是 `xiaobei206` 独立维护的发行线：不自动同步上游、不跟随上游版本号或发布节奏，只选择性研究和吸收外部项目的改进。Swift Package 与 Android AAR 均从本仓库的 GitHub Releases 获取；Go 的模块导入路径暂时保留 `github.com/beilunyang/openhongguo`，以兼容既有源码。Go 项目使用本 fork 时，在自己的 `go.mod` 中添加 `replace github.com/beilunyang/openhongguo => github.com/xiaobei206/openhongguo vX.Y.Z`，其中 `vX.Y.Z` 选择本仓库的正式 Release tag。这样实际源码仍来自本仓库，不会误用上游主仓库。
 
 ## 要求
 
