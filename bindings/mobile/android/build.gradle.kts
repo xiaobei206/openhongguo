@@ -59,7 +59,7 @@ mavenPublishing {
         name.set("openhongguo")
         description.set("红果短剧（Hongguo）的非官方 Android SDK：匿名浏览、搜索与播放，基于 Go SDK 编译的原生库")
         inceptionYear.set("2026")
-        url.set("https://github.com/beilunyang/openhongguo")
+        url.set("https://github.com/xiaobei206/openhongguo")
         licenses {
             license {
                 name.set("Apache License 2.0")
@@ -74,8 +74,8 @@ mavenPublishing {
             }
         }
         scm {
-            url.set("https://github.com/beilunyang/openhongguo")
-            connection.set("scm:git:https://github.com/beilunyang/openhongguo.git")
+            url.set("https://github.com/xiaobei206/openhongguo")
+            connection.set("scm:git:https://github.com/xiaobei206/openhongguo.git")
             developerConnection.set("scm:git:ssh://git@github.com/beilunyang/openhongguo.git")
         }
     }
