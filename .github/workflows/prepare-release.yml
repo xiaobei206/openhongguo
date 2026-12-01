@@ -1,12 +1,12 @@
-# Builds and publishes our GitHub Release. A deliberate change to
-# .release-version on main makes a real release; workflow_dispatch keeps a
-# dry-run path for checking a version before publishing.
+# Build and publish our own GitHub Release. Updating .release-version on
+# main deliberately starts a real release. workflow_dispatch retains a
+# dry-run path so a version can be tested before it is published.
 #
-# The build job builds and tests the native libraries once, calculates the
-# XCFramework checksum, and prepares versioned SDK assets. The tag job then
-# commits the generated versions/checksum, pushes the tag, and creates the
-# GitHub Release. It uses the repository GITHUB_TOKEN; it does not publish
-# packages to registries owned by the upstream project.
+# The build job builds the Go core once for every mobile binding, runs the
+# tests, and calculates the Swift Package checksum. The tag job commits the
+# generated version/checksum changes, pushes the tag, and creates the Release.
+# This workflow publishes only GitHub assets; it does not publish to package
+# registries owned by the upstream project.
 name: prepare release
 
 on:
@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version to release, such as 0.3.0 (no leading v)
+        description: Version to release, such as 0.4.1 (no leading v)
         required: true
       dry_run:
         description: Build and test only; no commit, tag or release
@@ -36,14 +36,27 @@ env:
 
 jobs:
   build:
+    outputs:
+      version: ${{ steps.resolve.outputs.version }}
     runs-on: macos-15
     timeout-minutes: 60
     steps:
-      - name: Check the inputs
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Resolve version and validate the release request
+        id: resolve
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            VERSION="$(tr -d '[:space:]' < .release-version)"
+          else
+            VERSION="$INPUT_VERSION"
+          fi
           echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "::error::version must look like X.Y.Z"; exit 1; }
           [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::run this workflow on main"; exit 1; }
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "TAG=v$VERSION" >> "$GITHUB_ENV"
       - name: Refuse an existing tag
         run: |
           if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
@@ -70,13 +83,13 @@ jobs:
           go install golang.org/x/mobile/cmd/gomobile@$GOMOBILE_VERSION golang.org/x/mobile/cmd/gobind@$GOMOBILE_VERSION
           gomobile init
       - run: scripts/set-version.sh "$VERSION"
-      # Builds the Go core for Android and iOS once, puts it into every
-      # package, and runs the Kotlin unit tests.
+      # Build the Go core for Android and iOS once, then use the same native
+      # libraries for all bindings.
       - run: bindings/mobile/build.sh all
       - run: make test
       - run: swift test
         working-directory: bindings/mobile/ios
-      - name: Package the xcframework and write its checksum
+      - name: Package the XCFramework and write its checksum
         run: |
           mkdir -p "dist/$TAG"
           (cd bindings/mobile/ios && ditto -c -k --sequesterRsrc --keepParent \
@@ -85,10 +98,7 @@ jobs:
           SUM=$sum perl -pi -e 's/checksum: "[0-9a-f]{64}"/checksum: "$ENV{SUM}"/' Package.swift
           grep -qF "checksum: \"$sum\"" Package.swift
           scripts/set-version.sh --check "$VERSION"
-      # The packages publish.yml builds take these instead of building the
-      # core again, so every platform ships the same build. A tarball keeps
-      # the xcframework's layout intact.
-      - name: Pack the native libraries
+      - name: Pack the native libraries and Android AAR
         run: |
           tar -czf "dist/$TAG/natives.tgz" \
             bindings/mobile/android/libs bindings/mobile/android/src/main/jniLibs \
@@ -134,14 +144,13 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -qm "release: $TAG"
           git tag -a "$TAG" -m "$TAG"
-          # Fails without pushing either ref when main moved since the build.
+          # Atomic push: if main moved while the build was running, neither
+          # the commit nor the release tag is pushed.
           git push --atomic origin HEAD:refs/heads/main "refs/tags/$TAG"
       - name: Create the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # The CHANGELOG section for this version goes first; GitHub's
-          # generated notes (PRs, contributors, compare link) follow it.
           awk -v v="## $VERSION" '$0==v{f=1;next} /^## /{f=0} f' bindings/flutter/CHANGELOG.md \
             | sed '/./,$!d' > "$RUNNER_TEMP/notes.md"
           gh release create "$TAG" \
@@ -150,6 +159,3 @@ jobs:
             dist/openhongguo-android.aar \
             dist/SHA256SUMS.txt \
             --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" --generate-notes --verify-tag
-          # GITHUB_TOKEN-created releases do not start another workflow.
-          # Dispatch the CLI asset builder explicitly.
-          gh workflow run release.yml --ref main -f tag="$TAG"
