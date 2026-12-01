@@ -86,6 +86,8 @@ jobs:
       # Build the Go core for Android and iOS once, then use the same native
       # libraries for all bindings.
       - run: bindings/mobile/build.sh all
+      - name: Format tracked Go sources
+        run: gofmt -w $(git ls-files '*.go')
       - run: make test
       - run: swift test
         working-directory: bindings/mobile/ios
@@ -162,4 +164,5 @@ jobs:
             --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" --generate-notes --verify-tag
           # GITHUB_TOKEN suppresses the release event for other workflows;
           # dispatch the CLI asset builder explicitly.
+          gh workflow run ci.yml --ref main
           gh workflow run release.yml --ref main -f tag="$TAG"
