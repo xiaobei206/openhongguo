@@ -12,7 +12,7 @@ name: prepare release
 on:
   push:
     branches: [main]
-    paths: [".release-version"]
+    paths: [".release-version", ".github/workflows/prepare-release.yml"]
   workflow_dispatch:
     inputs:
       version:
