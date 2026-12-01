@@ -123,6 +123,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      actions: write
       contents: write
     env:
       VERSION: ${{ needs.build.outputs.version }}
@@ -159,3 +160,6 @@ jobs:
             dist/openhongguo-android.aar \
             dist/SHA256SUMS.txt \
             --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" --generate-notes --verify-tag
+          # GITHUB_TOKEN suppresses the release event for other workflows;
+          # dispatch the CLI asset builder explicitly.
+          gh workflow run release.yml --ref main -f tag="$TAG"
