@@ -512,7 +512,7 @@ func assertAnonymousWire(t *testing.T, seen []captured) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !strings.Contains(string(plain), `"mixed_video_id_map":{"1004":["7100000000000201"]}`) || !strings.Contains(string(plain), `"need_all_video_definition":true`) || !strings.Contains(string(plain), `"device_level":1`) {
+			if !strings.Contains(string(plain), `"mixed_video_id_map":{"1":["7100000000000201"]}`) || !strings.Contains(string(plain), `"need_all_video_definition":true`) || !strings.Contains(string(plain), `"device_level":1`) {
 				t.Fatalf("multi-model playback body = %s", plain)
 			}
 			if hit.Header.Get("Content-Encoding") != "gzip" || hit.Header.Get("x-medusa") == "" || hit.Header.Get("x-helios") == "" || hit.Header.Get("x-khronos") == "" || hit.Header.Get("x-ss-stub") == "" {
