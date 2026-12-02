@@ -1,3 +1,11 @@
+## 1.0.2
+
+- Match the captured native single-episode playback request: include `content_type` and the complete `biz_param` fields, using the episode type learned from series detail.
+- Align V5 signatures with the latest verified clean-device profile: clear X-Gorgon and X-Medusa risk flags, use the matching SDK code, and populate the Argus device block from the active device model.
+- Unify playback request metadata with the captured App flow: native `tt-ok` User-Agent, `rom_version`, request-ticket and SDK headers, plus server-issued store-region headers.
+- Keep playback content-type and device-level overrides available through `PlaybackOptions`, while retaining conservative compatibility settings on the multi-model fallback.
+- Add regression tests for the captured request body, content-type propagation, device profile and clean V5 signature flags.
+
 ## 1.0.1
 
 - Use real X-Argus and X-Ladon envelopes in the V5 mobile playback signer instead of four-byte timestamp placeholders.
