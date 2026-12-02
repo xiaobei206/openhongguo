@@ -20,12 +20,16 @@ import (
 // devicePerRequest 模拟 2026-10-29 起的服务端：前 emptyFor 台设备的播放请求返回空结果，
 // 前 rejectFor 台设备的搜索请求报设备被拒。
 type devicePerRequest struct {
-	mu        sync.Mutex
-	registers int
-	playbacks int
-	emptyFor  int
-	rejectFor int
-	searchErr bool
+	mu            sync.Mutex
+	registers     int
+	playbacks     int
+	singleCalls   int
+	multiCalls    int
+	videoTabCalls int
+	legacyCalls   int
+	emptyFor      int
+	rejectFor     int
+	searchErr     bool
 }
 
 func (s *devicePerRequest) handler(t *testing.T) http.Handler {
@@ -45,10 +49,21 @@ func (s *devicePerRequest) handler(t *testing.T) http.Handler {
 			_, _ = w.Write(reg)
 		case protocol.PathPlayback:
 			s.playbacks++
+			if r.Header.Get("Content-Encoding") == "gzip" {
+				s.singleCalls++
+			} else {
+				s.legacyCalls++
+			}
 			if s.registers <= s.emptyFor {
 				return
 			}
 			_, _ = w.Write(clear)
+		case protocol.PathPlaybackV5:
+			s.multiCalls++
+			http.NotFound(w, r)
+		case protocol.PathVideoTab:
+			s.videoTabCalls++
+			http.NotFound(w, r)
 		case protocol.PathSearch:
 			if s.searchErr {
 				return
@@ -100,8 +115,9 @@ func TestEmptyPlaybackMovesToFreshDevice(t *testing.T) {
 	if err != nil || pb == nil {
 		t.Fatalf("pb = %v err = %v", pb, err)
 	}
-	if s.registers != 2 || s.playbacks != 2 {
-		t.Fatalf("registers = %d playbacks = %d", s.registers, s.playbacks)
+	if s.registers != 2 || s.playbacks != 4 || s.singleCalls != 3 || s.multiCalls != 1 || s.videoTabCalls != 1 || s.legacyCalls != 1 {
+		t.Fatalf("registers=%d playback=%d single=%d multi=%d video_tab=%d legacy=%d",
+			s.registers, s.playbacks, s.singleCalls, s.multiCalls, s.videoTabCalls, s.legacyCalls)
 	}
 	if !strings.Contains(strings.Join(logs.lines, "\n"), "registering a new one") {
 		t.Fatalf("reset not logged: %q", logs.lines)
@@ -115,8 +131,9 @@ func TestEmptyPlaybackGivesUpAfterDefaultResets(t *testing.T) {
 	if !errors.Is(err, sdk.ErrAnonymousLimited) {
 		t.Fatalf("err = %v", err)
 	}
-	if s.registers != 3 || s.playbacks != 3 {
-		t.Fatalf("registers = %d playbacks = %d", s.registers, s.playbacks)
+	if s.registers != 3 || s.playbacks != 9 || s.singleCalls != 6 || s.multiCalls != 3 || s.videoTabCalls != 3 || s.legacyCalls != 3 {
+		t.Fatalf("registers=%d playback=%d single=%d multi=%d video_tab=%d legacy=%d",
+			s.registers, s.playbacks, s.singleCalls, s.multiCalls, s.videoTabCalls, s.legacyCalls)
 	}
 }
 
