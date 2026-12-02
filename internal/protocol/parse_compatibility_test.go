@@ -15,9 +15,9 @@ func playbackEnvelopeForCodecs(t *testing.T, codecs ...string) []byte {
 			"video_meta": map[string]any{
 				"definition": []string{"1080p", "720p", "540p"}[min(i, 2)],
 				"codec_type": codec,
-				"vwidth":    []int{1920, 1280, 960}[min(i, 2)],
-				"vheight":   []int{1080, 720, 540}[min(i, 2)],
-				"bitrate":   1000000 - int64(i)*100000,
+				"vwidth":     []int{1920, 1280, 960}[min(i, 2)],
+				"vheight":    []int{1080, 720, 540}[min(i, 2)],
+				"bitrate":    1000000 - int64(i)*100000,
 			},
 		})
 	}
