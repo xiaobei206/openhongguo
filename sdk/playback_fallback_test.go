@@ -44,7 +44,7 @@ func TestResolvePlaybackUsesFallbackAPIForByteVC2OnlyModel(t *testing.T) {
 	modelBytes, err := json.Marshal(map[string]any{
 		"status":     10,
 		"video_id":   "primary-video",
-		"media_type":     "video",
+		"media_type": "video",
 		"video_list": []any{
 			map[string]any{
 				"main_url": "https://media.invalid/bytevc2.mp4",
@@ -71,7 +71,7 @@ func TestResolvePlaybackUsesFallbackAPIForByteVC2OnlyModel(t *testing.T) {
 		"video_info": map[string]any{
 			"data": map[string]any{
 				"video_id":       "fallback-video",
-				"media_type": "video",
+				"media_type":     "video",
 				"video_duration": 42,
 				"video_list": []any{
 					map[string]any{
