@@ -83,6 +83,8 @@ jobs:
           go install golang.org/x/mobile/cmd/gomobile@$GOMOBILE_VERSION golang.org/x/mobile/cmd/gobind@$GOMOBILE_VERSION
           gomobile init
       - run: scripts/set-version.sh "$VERSION"
+      - name: Regenerate SDK documentation and language types
+        run: make gen
       # Build the Go core for Android and iOS once, then use the same native
       # libraries for all bindings.
       - run: bindings/mobile/build.sh all
