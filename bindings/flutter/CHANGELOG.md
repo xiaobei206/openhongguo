@@ -2,7 +2,7 @@
 
 - Prefer the single-episode `video_tab/video_model/v1/` playback route, then fall back through the existing single, multi-model and legacy routes.
 - Reuse one persisted device profile across video_tab and POST playback requests instead of mixing one anonymous identity with hard-coded handset metadata; keep the verified V5 signature implementation unchanged.
-- Add `Playback.SelectCompatible` to prefer the best available AVC/H.264 rendition for callers that need wider hardware-decoder compatibility, while preserving explicit quality selection and falling back when no AVC rendition exists.
+- Filter ByteVC2/VVC renditions when a compatible H.264/HEVC option exists, and fail clearly when every route only supplies ByteVC2 so the SDK does not report a false-success audio-only stream. Add `Playback.SelectCompatible` for callers that need to prefer AVC/H.264.
 - Normalize over-declared HEVC level metadata in decrypted MP4 files, synchronizing `hvcC`, VPS and SPS without changing atom sizes or media sample bytes.
 - Add regression tests for route profile consistency, AVC selection, and HEVC metadata patching.
 

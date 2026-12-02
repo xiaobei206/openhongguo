@@ -65,11 +65,11 @@ func TestNormalizeHEVCLevelRepairsHvccVPSAndSPS(t *testing.T) {
 		t.Fatalf("hvcC level = %d, want 123", got)
 	}
 	vps, sps := false, false
-	for i := 0; i+18 <= len(moov); i++ {
-		if moov[i] == 0x40 && moov[i+1] == 0x01 && moov[i+17] == 123 {
+	for i := 0; i+2 < len(moov); i++ {
+		if i+18 <= len(moov) && moov[i] == 0x40 && moov[i+1] == 0x01 && moov[i+17] == 123 {
 			vps = true
 		}
-		if moov[i] == 0x42 && moov[i+1] == 0x01 && moov[i+14] == 123 {
+		if i+15 <= len(moov) && moov[i] == 0x42 && moov[i+1] == 0x01 && moov[i+14] == 123 {
 			sps = true
 		}
 	}

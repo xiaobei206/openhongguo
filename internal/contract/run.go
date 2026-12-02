@@ -329,6 +329,7 @@ func playSeries(ctx context.Context, client *sdk.Client, rec *recorder, cfg Conf
 
 	rec.forget(protocol.PathPlaybackV5)
 	rec.forget(protocol.PathPlayback)
+	rec.forget(protocol.PathVideoTab)
 	pb, err := client.ResolvePlayback(ctx, page.Items[0].ID, sdk.PlaybackOptions{})
 	if errors.Is(err, sdk.ErrDRMProtected) && pb != nil {
 		err = nil
@@ -342,12 +343,29 @@ func playSeries(ctx context.Context, client *sdk.Client, rec *recorder, cfg Conf
 			playbackFixture = "drm-playback.json"
 		}
 	}
-	// ResolvePlayback tries V5 first and only then the legacy route, so a
-	// recorded legacy body means V5 came back empty and the fallback answered.
-	playbackPath := protocol.PathPlayback
-	if !rec.has(playbackPath) {
-		playbackPath = protocol.PathPlaybackV5
-		rec.rewrite(playbackPath, func(b []byte) []byte { return episodeEnvelope(b, page.Items[0].ID) })
+	// Route fallbacks may leave unusable responses recorded under earlier
+	// paths. Choose the response that actually parses as a playback model.
+	// Normalize per-episode envelopes to the shared fixture shape before compare.
+	playbackPath := ""
+	for _, candidate := range []string{protocol.PathVideoTab, protocol.PathPlaybackV5, protocol.PathPlayback} {
+		body, ok := rec.body(candidate)
+		if !ok {
+			continue
+		}
+		if _, parseErr := protocol.ParsePlayback(body, page.Items[0].ID); parseErr != nil {
+			continue
+		}
+		playbackPath = candidate
+		if candidate == protocol.PathVideoTab || candidate == protocol.PathPlaybackV5 {
+			rec.rewrite(candidate, func(b []byte) []byte { return episodeEnvelope(b, page.Items[0].ID) })
+		}
+		break
+	}
+	if playbackPath == "" {
+		playbackPath = protocol.PathPlayback
+		if !rec.has(playbackPath) {
+			playbackPath = protocol.PathPlaybackV5
+		}
 	}
 	checks = append(checks, rec.check(cfg, name+" playback", playbackFixture, playbackPath, err))
 	if err != nil || !pb.Protected {
@@ -523,12 +541,18 @@ func episodeEnvelope(body []byte, episodeID string) []byte {
 	entry, ok := data[episodeID]
 	if !ok {
 		var group map[string]json.RawMessage
-		if json.Unmarshal(data["1004"], &group) != nil {
-			return body
+		if json.Unmarshal(data["1004"], &group) == nil {
+			entry, ok = group[episodeID]
 		}
-		if entry, ok = group[episodeID]; !ok {
-			return body
+	}
+	if !ok {
+		var group map[string]json.RawMessage
+		if json.Unmarshal(data["video_model_data"], &group) == nil {
+			entry, ok = group[episodeID]
 		}
+	}
+	if !ok {
+		return body
 	}
 	doc["data"] = entry
 	out, err := json.Marshal(doc)

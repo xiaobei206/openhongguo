@@ -856,14 +856,10 @@ func ParsePlayback(raw []byte, episodeID string) (*model.Playback, error) {
 		ExpiresAt:       firstInt64(int64(video.URLExpire), int64(video.ExpireTime), envelopeExpiry),
 		Streams:         make([]model.Stream, 0, len(items)),
 	}
-	protected := 0
 	for _, item := range items {
 		stream := item.stream(video.KeySeed)
 		if stream.URL == "" {
 			continue
-		}
-		if stream.Protected {
-			protected++
 		}
 		if out.KeyMaterial == "" {
 			out.KeyMaterial = item.wrappedKey()
@@ -873,9 +869,47 @@ func ParsePlayback(raw []byte, episodeID string) (*model.Playback, error) {
 	if len(out.Streams) == 0 {
 		return nil, fmt.Errorf("playback model unavailable")
 	}
+	// Some recent episodes advertise ByteVC2/VVC renditions that common Android
+	// TV decoders cannot initialize (the symptom is audio with a static cover).
+	// Mirror the compatible-rendition policy used by lvguo-core: when at least
+	// one conventional codec is available, keep those streams and drop ByteVC2.
+	// If every rendition is ByteVC2, fail explicitly so callers can try another
+	// route instead of treating an audio-only selection as a valid model.
+	hasCompatible := false
+	for _, stream := range out.Streams {
+		if !isByteVC2Codec(stream.Codec) {
+			hasCompatible = true
+			break
+		}
+	}
+	if !hasCompatible {
+		return nil, fmt.Errorf("playback model contains only ByteVC2/VVC streams; no compatible H.264/HEVC rendition is available")
+	}
+	filtered := out.Streams[:0]
+	for _, stream := range out.Streams {
+		if !isByteVC2Codec(stream.Codec) {
+			filtered = append(filtered, stream)
+		}
+	}
+	out.Streams = filtered
 	out.AudioURL = audioURL
-	out.Protected = protected == len(out.Streams)
+	out.Protected = true
+	for _, stream := range out.Streams {
+		if !stream.Protected {
+			out.Protected = false
+			break
+		}
+	}
 	return out, nil
+}
+
+func isByteVC2Codec(codec string) bool {
+	codec = strings.ToLower(strings.TrimSpace(codec))
+	codec = strings.NewReplacer(".", "", "-", "", "_", "", " ", "").Replace(codec)
+	return strings.Contains(codec, "bytevc2") ||
+		strings.Contains(codec, "bvc2") ||
+		strings.Contains(codec, "vvc") ||
+		strings.Contains(codec, "h266")
 }
 
 // playbackObject unwraps data.video_model. The service sends a JSON string;
