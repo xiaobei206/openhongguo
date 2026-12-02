@@ -256,6 +256,8 @@ public struct Device: Codable, Hashable, Sendable {
     public var osVersion: String
     public var osApi: Int
     public var build: String
+    /// ROMVersion is sent as rom_version; common release builds can derive it from Build.
+    public var romVersion: String
     /// Resolution 是 "height*width"，单位是像素；DPI 是屏幕密度，
     /// 单位是每英寸点数。
     public var resolution: String
@@ -265,12 +267,13 @@ public struct Device: Codable, Hashable, Sendable {
     /// Channel 是 App 构建上报的分发渠道（"xiaomi_8662_64" 来自小米应用商店）。
     public var channel: String
 
-    public init(brand: String = "", model: String = "", osVersion: String = "", osApi: Int = 0, build: String = "", resolution: String = "", dpi: Int = 0, pad: Bool = false, channel: String = "") {
+    public init(brand: String = "", model: String = "", osVersion: String = "", osApi: Int = 0, build: String = "", romVersion: String = "", resolution: String = "", dpi: Int = 0, pad: Bool = false, channel: String = "") {
         self.brand = brand
         self.model = model
         self.osVersion = osVersion
         self.osApi = osApi
         self.build = build
+        self.romVersion = romVersion
         self.resolution = resolution
         self.dpi = dpi
         self.pad = pad
@@ -283,6 +286,7 @@ public struct Device: Codable, Hashable, Sendable {
         case osVersion = "os_version"
         case osApi = "os_api"
         case build
+        case romVersion = "rom_version"
         case resolution
         case dpi
         case pad
@@ -296,6 +300,7 @@ public struct Device: Codable, Hashable, Sendable {
         self.osVersion = try c.decodeIfPresent(String.self, forKey: .osVersion) ?? ""
         self.osApi = try c.decodeIfPresent(Int.self, forKey: .osApi) ?? 0
         self.build = try c.decodeIfPresent(String.self, forKey: .build) ?? ""
+        self.romVersion = try c.decodeIfPresent(String.self, forKey: .romVersion) ?? ""
         self.resolution = try c.decodeIfPresent(String.self, forKey: .resolution) ?? ""
         self.dpi = try c.decodeIfPresent(Int.self, forKey: .dpi) ?? 0
         self.pad = try c.decodeIfPresent(Bool.self, forKey: .pad) ?? false

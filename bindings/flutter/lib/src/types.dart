@@ -268,6 +268,8 @@ class Device {
   final String osVersion;
   final int osApi;
   final String build;
+  /// ROMVersion is sent as rom_version; common release builds can derive it from Build.
+  final String romVersion;
   /// Resolution 是 "height*width"，单位是像素；DPI 是屏幕密度，
   /// 单位是每英寸点数。
   final String resolution;
@@ -283,6 +285,7 @@ class Device {
     this.osVersion = '',
     this.osApi = 0,
     this.build = '',
+    this.romVersion = '',
     this.resolution = '',
     this.dpi = 0,
     this.pad = false,
@@ -296,6 +299,7 @@ class Device {
         osVersion: _asString(j['os_version']),
         osApi: _asInt(j['os_api']),
         build: _asString(j['build']),
+        romVersion: _asString(j['rom_version']),
         resolution: _asString(j['resolution']),
         dpi: _asInt(j['dpi']),
         pad: _asBool(j['pad']),
@@ -309,6 +313,7 @@ class Device {
         'os_version': osVersion,
         'os_api': osApi,
         'build': build,
+        'rom_version': romVersion,
         'resolution': resolution,
         'dpi': dpi,
         'pad': pad,

@@ -108,6 +108,7 @@ Device 是匿名身份出示的手机。注册请求体、每个请求的设备�
 | `os_version` | `osVersion` | string | OSVersion 是 Android 版本（"14"），OSAPI 是其 API 级别（34），Build 是 User-Agent 携带的构建 id（"UKQ1.230804.001"）。 |
 | `os_api` | `osApi` | int |  |
 | `build` | `build` | string |  |
+| `rom_version` | `romVersion` | string | ROMVersion is sent as rom_version; common release builds can derive it from Build. |
 | `resolution` | `resolution` | string | Resolution 是 "height*width"，单位是像素；DPI 是屏幕密度，单位是每英寸点数。 |
 | `dpi` | `dpi` | int |  |
 | `pad` | `pad` | bool | Pad 让设备以平板身份出现（dragon_device_type=pad）。 |

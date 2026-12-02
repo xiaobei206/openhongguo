@@ -145,6 +145,10 @@ export interface Device {
   os_api: number;
   build: string;
   /**
+   * ROMVersion is sent as rom_version; common release builds can derive it from Build.
+   */
+  rom_version?: string;
+  /**
    * Resolution 是 "height*width"，单位是像素；DPI 是屏幕密度，
    * 单位是每英寸点数。
    */

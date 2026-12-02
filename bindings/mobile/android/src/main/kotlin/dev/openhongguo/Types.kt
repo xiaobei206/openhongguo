@@ -244,6 +244,8 @@ data class Device(
     val osVersion: String = "",
     val osApi: Int = 0,
     val build: String = "",
+    /** ROMVersion is sent as rom_version; common release builds can derive it from Build. */
+    val romVersion: String = "",
     /**
      * Resolution 是 "height*width"，单位是像素；DPI 是屏幕密度，
      * 单位是每英寸点数。
@@ -262,6 +264,7 @@ data class Device(
         put("os_version", osVersion)
         put("os_api", osApi)
         put("build", build)
+        put("rom_version", romVersion)
         put("resolution", resolution)
         put("dpi", dpi)
         put("pad", pad)
@@ -276,6 +279,7 @@ data class Device(
             osVersion = o.opt("os_version").asString(),
             osApi = o.opt("os_api").asInt(),
             build = o.opt("build").asString(),
+            romVersion = o.opt("rom_version").asString(),
             resolution = o.opt("resolution").asString(),
             dpi = o.opt("dpi").asInt(),
             pad = o.opt("pad").asBoolean(),

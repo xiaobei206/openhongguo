@@ -45,7 +45,7 @@ SDK 用匿名设备发送所有请求，不需要登录。Go 以外的 SDK 都�
 | Go | [`github.com/beilunyang/openhongguo`](https://pkg.go.dev/github.com/beilunyang/openhongguo/sdk) | `go get github.com/beilunyang/openhongguo@latest` | 本文 |
 | Node.js | [`openhongguo`](https://www.npmjs.com/package/openhongguo) | `npm install openhongguo` | [bindings/node](bindings/node/README.md) |
 | Android（Kotlin） | 本仓库 Release 的 `openhongguo-android.aar` | `implementation(files("libs/openhongguo-android.aar"))` | [bindings/mobile](bindings/mobile/README.md) |
-| iOS / macOS（Swift） | Swift Package | `.package(url: "https://github.com/xiaobei206/openhongguo.git", from: "1.0.1")` | [bindings/mobile](bindings/mobile/README.md) |
+| iOS / macOS（Swift） | Swift Package | `.package(url: "https://github.com/xiaobei206/openhongguo.git", from: "1.0.2")` | [bindings/mobile](bindings/mobile/README.md) |
 | React Native | [`react-native-openhongguo`](https://www.npmjs.com/package/react-native-openhongguo) | `npx expo install react-native-openhongguo` | [bindings/react-native](bindings/react-native/README.md) |
 | Flutter | [`openhongguo`](https://pub.dev/packages/openhongguo) | `flutter pub add openhongguo` | [bindings/flutter](bindings/flutter/README.md) |
 
@@ -395,7 +395,7 @@ if errors.Is(err, sdk.ErrSignerUnavailable) {
 
 | Go | 其他语言 | 作用 |
 |---|---|---|
-| `ResolvePlayback` | `resolvePlayback(episodeId)` | 加载一集的各清晰度地址、编码和码率 |
+| `ResolvePlayback` | `resolvePlayback(episodeId, options)` | 加载一集的各清晰度地址、编码和码率 |
 | `ContentKey` | 并入 `resolvePlayback` 的结果 | 从播放模型算出加密分集的内容密钥 |
 | `ResetDevice` | `resetDevice()` | 丢弃当前匿名设备，并注册一台新设备 |
 <!-- /gen:methods-go -->
