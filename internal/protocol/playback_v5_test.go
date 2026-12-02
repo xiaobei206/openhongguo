@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"encoding/json"
 	"io"
+	"strings"
 	"testing"
 
 	"github.com/beilunyang/openhongguo/sdk/model"
