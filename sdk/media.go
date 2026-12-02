@@ -25,7 +25,11 @@ func (c *Client) ResolvePlayback(ctx context.Context, episodeID string, _ Playba
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	body, err := protocol.PlaybackV5Body(episodeID)
+	singleBody, err := protocol.PlaybackSingleBody(episodeID)
+	if err != nil {
+		return nil, err
+	}
+	multiBody, err := protocol.PlaybackV5Body(episodeID)
 	if err != nil {
 		return nil, err
 	}
@@ -38,66 +42,54 @@ func (c *Client) ResolvePlayback(ctx context.Context, episodeID string, _ Playba
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		var raw []byte
-		for attempt := 0; attempt < 2; attempt++ {
-			if err = ctx.Err(); err != nil {
-				return nil, err
-			}
-			var query string
-			var headers map[string]string
-			query, headers, err = c.playbackSigner.Sign(protocol.PlaybackV5Pairs(c.identity(p)), c.clock().UnixMilli(), body, nil)
-			if err != nil {
-				return nil, err
-			}
-			headers = anonymousHeaders(c, p, c.clock().UnixMilli(), headers)
-			headers["User-Agent"] = protocol.PlaybackUserAgent(c.deviceOf(p))
-			headers["Accept"] = "application/json; charset=utf-8,application/x-protobuf"
-			headers["x-xs-from-web"] = "0"
-			headers["Content-Encoding"] = "gzip"
-			raw, _, err = c.doRaw(ctx, "POST", c.apiOrigin+protocol.PathPlaybackV5+"?"+query, headers, body)
-			if ctxErr := ctx.Err(); ctxErr != nil {
-				return nil, ctxErr
-			}
-			if !errors.Is(err, ErrAnonymousLimited) || attempt == 1 {
-				break
-			}
-			if err = sleepContext(ctx, 300*time.Millisecond); err != nil {
-				return nil, err
-			}
-		}
+
+		// Core 1.1.7's default route is the single-episode endpoint. Keep the
+		// same anonymous identity while falling back; an empty 200 alone is not
+		// sufficient evidence to rotate device_id/install_id.
+		raw, err := c.resolvePlaybackV5Route(ctx, p, protocol.PathPlaybackSingle, singleBody)
 		if err != nil {
-			if !errors.Is(err, ErrAnonymousLimited) && !playbackRouteUnavailable(err) {
+			if !playbackCanFallback(err) {
 				return nil, err
 			}
-			v5Err := err
-			tabRaw, tabErr := c.resolveVideoTab(ctx, p, episodeID)
-			if tabErr == nil && len(tabRaw) > 0 {
-				raw = tabRaw
-			} else {
-				if ctxErr := ctx.Err(); ctxErr != nil {
-					return nil, ctxErr
-				}
-				if tabErr != nil && !errors.Is(tabErr, ErrAnonymousLimited) && !playbackRouteUnavailable(tabErr) {
-					return nil, tabErr
-				}
-				legacyBody, bodyErr := protocol.PlaybackBody(episodeID)
-				if bodyErr != nil {
-					return nil, bodyErr
-				}
-				ticket := c.clock().UnixMilli()
-				query, headers := sign.SignPlaybackPOST(protocol.PathPlayback, protocol.DeviceQueryPairs(c.identity(p)), ticket, p.DeviceID, protocol.VersionName, legacyBody, nil)
-				raw, _, err = c.doRaw(ctx, "POST", c.apiOrigin+protocol.PathPlayback+"?"+query, anonymousHeaders(c, p, ticket, headers), legacyBody)
-				if ctxErr := ctx.Err(); ctxErr != nil {
-					return nil, ctxErr
-				}
-				if err != nil {
-					if playbackRouteUnavailable(err) {
-						return nil, v5Err
-					}
+			if c.logger != nil {
+				c.logger.Printf("playback fallback from=single to=multi reason=%s", playbackFallbackReason(err))
+			}
+			raw, err = c.resolvePlaybackV5Route(ctx, p, protocol.PathPlaybackV5, multiBody)
+			if err != nil {
+				if !playbackCanFallback(err) {
 					return nil, err
 				}
+				multiErr := err
+				tabRaw, tabErr := c.resolveVideoTab(ctx, p, episodeID)
+				if tabErr == nil && len(tabRaw) > 0 {
+					raw = tabRaw
+				} else {
+					if ctxErr := ctx.Err(); ctxErr != nil {
+						return nil, ctxErr
+					}
+					if tabErr != nil && !playbackCanFallback(tabErr) {
+						return nil, tabErr
+					}
+					legacyBody, bodyErr := protocol.PlaybackBody(episodeID)
+					if bodyErr != nil {
+						return nil, bodyErr
+					}
+					ticket := c.clock().UnixMilli()
+					query, headers := sign.SignPlaybackPOST(protocol.PathPlayback, protocol.DeviceQueryPairs(c.identity(p)), ticket, p.DeviceID, protocol.VersionName, legacyBody, nil)
+					raw, _, err = c.doRaw(ctx, "POST", c.apiOrigin+protocol.PathPlayback+"?"+query, anonymousHeaders(c, p, ticket, headers), legacyBody)
+					if ctxErr := ctx.Err(); ctxErr != nil {
+						return nil, ctxErr
+					}
+					if err != nil {
+						if playbackRouteUnavailable(err) {
+							return nil, multiErr
+						}
+						return nil, err
+					}
+				}
 			}
 		}
+
 		playback, err := protocol.ParsePlayback(raw, episodeID)
 		if err != nil {
 			return nil, err
@@ -109,6 +101,53 @@ func (c *Client) ResolvePlayback(ctx context.Context, episodeID string, _ Playba
 	})
 }
 
+// resolvePlaybackV5Route signs and sends one compressed V5 route. Empty 200
+// responses are retried once on the same identity before the caller advances
+// to the next route.
+func (c *Client) resolvePlaybackV5Route(ctx context.Context, p *DeviceProfile, path string, body []byte) ([]byte, error) {
+	for attempt := 0; attempt < 2; attempt++ {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		query, headers, err := c.playbackSigner.Sign(protocol.PlaybackV5Pairs(c.identity(p)), c.clock().UnixMilli(), body, nil)
+		if err != nil {
+			return nil, err
+		}
+		headers = anonymousHeaders(c, p, c.clock().UnixMilli(), headers)
+		headers["User-Agent"] = protocol.PlaybackUserAgent(c.deviceOf(p))
+		headers["Accept"] = "application/json; charset=utf-8,application/x-protobuf"
+		headers["x-xs-from-web"] = "0"
+		headers["Content-Encoding"] = "gzip"
+		raw, _, err := c.doRaw(ctx, "POST", c.apiOrigin+path+"?"+query, headers, body)
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return nil, ctxErr
+		}
+		if !errors.Is(err, ErrAnonymousLimited) || attempt == 1 {
+			return raw, err
+		}
+		if c.logger != nil {
+			c.logger.Printf("playback route_empty_retry path=%s attempt=%d/2", path, attempt+1)
+		}
+		if err := sleepContext(ctx, 300*time.Millisecond); err != nil {
+			return nil, err
+		}
+	}
+	return nil, ErrAnonymousLimited
+}
+
+func playbackCanFallback(err error) bool {
+	return errors.Is(err, ErrAnonymousLimited) || playbackRouteUnavailable(err)
+}
+
+func playbackFallbackReason(err error) string {
+	if errors.Is(err, ErrAnonymousLimited) {
+		return "http_success_empty_body"
+	}
+	if playbackRouteUnavailable(err) {
+		return "route_unavailable"
+	}
+	return "other"
+}
 func playbackRouteUnavailable(err error) bool {
 	var api *APIError
 	return errors.As(err, &api) && (api.HTTPStatus == 404 || api.HTTPStatus == 405)

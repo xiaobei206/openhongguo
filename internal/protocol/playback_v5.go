@@ -10,7 +10,10 @@ import (
 )
 
 const (
-	// PathPlaybackV5 follows the current server route: dr_scene is in the
+	// PathPlaybackSingle is the preferred single-episode route introduced in
+	// the current mobile playback flow.
+	PathPlaybackSingle = "/novel/player/video_model/v1/"
+	// PathPlaybackV5 is the compatibility multi-model route. dr_scene is in the
 	// signed request body, not a path segment.
 	PathPlaybackV5      = "/novel/player/multi_video_model/v1/"
 	PathVideoTab        = "/reading/bookapi/video_tab/multi_video_model/v1/"
@@ -149,13 +152,38 @@ func PlaybackV5Body(episodeID string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	var output bytes.Buffer
-	writer := gzip.NewWriter(&output)
-	if _, err = writer.Write(body); err != nil {
+	return gzipPlaybackBody(body)
+}
+
+// PlaybackSingleBody builds the single-episode V5 body used by
+// /novel/player/video_model/v1/. Its video_id field replaces the batch map;
+// the single route uses device_level=1 and video_platform=3 by default.
+func PlaybackSingleBody(episodeID string) ([]byte, error) {
+	body, err := jsonMarshal(map[string]any{
+		"biz_param": map[string]any{
+			"detail_page_version": 0,
+			"device_level": 1,
+			"need_all_video_definition": true,
+			"need_mp4_align": false,
+			"use_os_player": false,
+			"use_server_dns": false,
+			"video_platform": 3,
+		},
+		"video_id": episodeID,
+	})
+	if err != nil {
 		return nil, err
 	}
-	if err = writer.Close(); err != nil {
+	return gzipPlaybackBody(body)
+}
+
+func gzipPlaybackBody(body []byte) ([]byte, error) {
+	var output bytes.Buffer
+	writer := gzip.NewWriter(&output)
+	if _, err := writer.Write(body); err != nil {
+		return nil, err
+	}
+	if err := writer.Close(); err != nil {
 		return nil, err
 	}
 	return output.Bytes(), nil
-}

@@ -2,6 +2,7 @@ package sign
 
 import (
 	"crypto/md5"
+	"encoding/base64"
 	"encoding/hex"
 	"strings"
 	"testing"
@@ -92,5 +93,40 @@ func TestPlaybackV5SecDeviceTokenIs25CharsAndPrefixed(t *testing.T) {
 	token := playbackV5SecDeviceToken("abcdefghijklmnopqrstuvwx")
 	if len(token) != 25 || token[0] != 'A' {
 		t.Fatalf("sec_device_token = %q (len=%d)", token, len(token))
+	}
+}
+
+
+func TestPlaybackV5UsesRealArgusAndLadonEnvelopes(t *testing.T) {
+	s := NewPlaybackV5Signer(1_794_000_000_000)
+	_, headers, err := s.Sign([][2]string{
+		{"aid", "8662"},
+		{"iid", "install-id"},
+		{"device_id", "7100000000000001"},
+		{"version_name", "7.4.3.32"},
+		{"device_type", "24129PN74C"},
+		{"device_brand", "Xiaomi"},
+		{"os_version", "15"},
+		{"channel", "xiaomi_8662_64"},
+	}, 1_794_000_000_123, []byte("gzip request bytes"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	argus, err := base64.StdEncoding.DecodeString(headers["x-argus"])
+	if err != nil {
+		t.Fatalf("x-argus is not base64: %v", err)
+	}
+	if len(argus) < 34 || argus[0] != 0xf2 || argus[1] != 0x81 || (len(argus)-2)%16 != 0 {
+		t.Fatalf("x-argus is not a complete Argus 551 envelope: len=%d prefix=%x", len(argus), argus[:min(len(argus), 4)])
+	}
+	ladon, err := base64.StdEncoding.DecodeString(headers["x-ladon"])
+	if err != nil {
+		t.Fatalf("x-ladon is not base64: %v", err)
+	}
+	if len(ladon) < 36 {
+		t.Fatalf("x-ladon looks like a timestamp placeholder, decoded length=%d", len(ladon))
+	}
+	if headers["x-medusa"] == "" {
+		t.Fatal("V5 mobile Medusa envelope was dropped")
 	}
 }

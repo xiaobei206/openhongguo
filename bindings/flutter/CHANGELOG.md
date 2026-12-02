@@ -1,3 +1,10 @@
+## 1.0.1
+
+- Use real X-Argus and X-Ladon envelopes in the V5 mobile playback signer instead of four-byte timestamp placeholders.
+- Prefer the single-episode `/novel/player/video_model/v1/` request with the matching `video_id` body and mobile defaults.
+- Keep the existing multi-model, `video_tab`, and legacy routes as fallbacks; retry empty responses without immediately replacing the anonymous device identity.
+- Add regression tests for signature envelope structure, single-route request shape, and playback fallback behavior.
+
 ## 1.0.0
 
 - 见 [v1.0.0 的发布说明](https://github.com/xiaobei206/openhongguo/releases/tag/v1.0.0)。

@@ -1,6 +1,10 @@
 package protocol
 
 import (
+	"bytes"
+	"compress/gzip"
+	"encoding/json"
+	"io"
 	"testing"
 
 	"github.com/beilunyang/openhongguo/sdk/model"
@@ -60,5 +64,45 @@ func TestPlaybackV5PairsCarryKlinkEGDIOnlyWhenPresent(t *testing.T) {
 		if pair[0] == "klink_egdi" {
 			t.Fatal("empty KlinkEGDI was added to the signed query")
 		}
+	}
+}
+
+
+func TestPlaybackSingleBodyUsesSingleEpisodeRequestShape(t *testing.T) {
+	const episodeID = "7100000000000301"
+	body, err := PlaybackSingleBody(episodeID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader, err := gzip.NewReader(bytes.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := io.ReadAll(reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := reader.Close(); err != nil {
+		t.Fatal(err)
+	}
+	var payload map[string]json.RawMessage
+	if err := json.Unmarshal(decoded, &payload); err != nil {
+		t.Fatalf("body is not JSON: %v", err)
+	}
+	if len(payload["video_id"]) == 0 || string(payload["video_id"]) != `"`+episodeID+`"` {
+		t.Fatalf("video_id = %s", payload["video_id"])
+	}
+	if _, ok := payload["mixed_video_id_map"]; ok {
+		t.Fatal("single route unexpectedly carried mixed_video_id_map")
+	}
+	if _, ok := payload["dr_scene"]; ok {
+		t.Fatal("single route unexpectedly carried dr_scene")
+	}
+	var biz map[string]any
+	if err := json.Unmarshal(payload["biz_param"], &biz); err != nil {
+		t.Fatal(err)
+	}
+	if biz["device_level"] != float64(1) || biz["video_platform"] != float64(3) || biz["need_all_video_definition"] != true {
+		t.Fatalf("single route biz_param = %#v", biz)
 	}
 }
