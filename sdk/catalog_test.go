@@ -467,8 +467,6 @@ func assertAnonymousWire(t *testing.T, seen []captured) {
 			if q.Get("version_code") != "74332" || q.Get("device_id") != "7100000000000001" || q.Get("iid") != "7100000000000002" {
 				t.Fatalf("playback query = %s", hit.RawQuery)
 			}
-			// The 7.4.3.32 client's order: device_platform first, the ticket fourth,
-			// and the profile's own phone rather than a fixed template.
 			if !strings.HasPrefix(hit.RawQuery, "device_platform=android&os=android&ssmix=a&_rticket=") || q.Get("device_type") != model.DefaultDevice.Model || q.Get("resolution") != model.DefaultDevice.Resolution {
 				t.Fatalf("playback query order or device = %s", hit.RawQuery)
 			}
@@ -484,19 +482,53 @@ func assertAnonymousWire(t *testing.T, seen []captured) {
 				t.Fatal(err)
 			}
 			if !strings.Contains(string(plain), `"mixed_video_id_map":{"1004":["7100000000000201"]}`) || !strings.Contains(string(plain), `"need_all_video_definition":true`) || !strings.Contains(string(plain), `"device_level":1`) {
-				t.Fatalf("playback body = %s", plain)
+				t.Fatalf("multi-model playback body = %s", plain)
 			}
 			if hit.Header.Get("Content-Encoding") != "gzip" || hit.Header.Get("x-medusa") == "" || hit.Header.Get("x-helios") == "" || hit.Header.Get("x-khronos") == "" || hit.Header.Get("x-ss-stub") == "" {
 				t.Fatal("playback V5 signature missing")
 			}
-			// The updated V5 SDK carries short timestamp tags in argus/ladon,
-			// plus a complete Gorgon digest; these are not the legacy signer format.
-			if len(hit.Header.Get("x-argus")) != 8 || len(hit.Header.Get("x-ladon")) != 8 || len(hit.Header.Get("x-gorgon")) != 52 {
-				t.Fatalf("V5 security tag format mismatch: argus=%q ladon=%q gorgon=%q",
-					hit.Header.Get("x-argus"), hit.Header.Get("x-ladon"), hit.Header.Get("x-gorgon"))
+			if len(hit.Header.Get("x-argus")) <= 8 || len(hit.Header.Get("x-ladon")) <= 8 || len(hit.Header.Get("x-gorgon")) != 52 {
+				t.Fatalf("V5 security tag format mismatch: argus-len=%d ladon-len=%d gorgon-len=%d",
+					len(hit.Header.Get("x-argus")), len(hit.Header.Get("x-ladon")), len(hit.Header.Get("x-gorgon")))
 			}
 		case protocol.PathPlayback:
-			t.Fatal("playback fell back to the legacy route")
+			if hit.Header.Get("Content-Encoding") != "gzip" {
+				t.Fatal("playback fell back to the legacy route")
+			}
+			played = true
+			q, _ := url.ParseQuery(hit.RawQuery)
+			if q.Get("version_code") != "74332" || q.Get("device_id") != "7100000000000001" || q.Get("iid") != "7100000000000002" {
+				t.Fatalf("single playback query = %s", hit.RawQuery)
+			}
+			if !strings.HasPrefix(hit.RawQuery, "device_platform=android&os=android&ssmix=a&_rticket=") || q.Get("device_type") != model.DefaultDevice.Model || q.Get("resolution") != model.DefaultDevice.Resolution {
+				t.Fatalf("single playback query order or device = %s", hit.RawQuery)
+			}
+			if hit.Header.Get("lc") != "101" || hit.Header.Get("x-xs-from-web") != "0" || !strings.Contains(hit.Header.Get("User-Agent"), "com.phoenix.read/74332 ") {
+				t.Fatalf("single playback headers = %v", hit.Header)
+			}
+			zr, err := gzip.NewReader(strings.NewReader(hit.Body))
+			if err != nil {
+				t.Fatalf("single playback body is not gzip: %v", err)
+			}
+			plain, err := io.ReadAll(zr)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(plain), `"video_id":"7100000000000201"`) ||
+				strings.Contains(string(plain), "mixed_video_id_map") ||
+				strings.Contains(string(plain), "dr_scene") ||
+				!strings.Contains(string(plain), `"video_platform":3`) ||
+				!strings.Contains(string(plain), `"device_level":1`) {
+				t.Fatalf("single playback body = %s", plain)
+			}
+			if hit.Header.Get("x-medusa") == "" || hit.Header.Get("x-helios") == "" || hit.Header.Get("x-khronos") == "" || hit.Header.Get("x-ss-stub") == "" {
+				t.Fatal("single playback V5 signature missing")
+			}
+			if len(hit.Header.Get("x-argus")) <= 8 || len(hit.Header.Get("x-ladon")) <= 8 || len(hit.Header.Get("x-gorgon")) != 52 {
+				t.Fatalf("single V5 security tag format mismatch: argus-len=%d ladon-len=%d gorgon-len=%d",
+					len(hit.Header.Get("x-argus")), len(hit.Header.Get("x-ladon")), len(hit.Header.Get("x-gorgon")))
+			}
+
 		default:
 			t.Fatalf("unexpected path %s", hit.Path)
 		}
