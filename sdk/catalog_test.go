@@ -1569,6 +1569,47 @@ func TestResolvePlaybackFallsBackToLegacyWhenVideoTabIsEmpty(t *testing.T) {
 	}
 }
 
+
+func TestNonEmptyPlaybackResponseWithoutModelFallsBackToMulti(t *testing.T) {
+	var singleCalls, multiCalls int
+	var paths []string
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		paths = append(paths, r.URL.Path)
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case protocol.PathRegister:
+			_, _ = w.Write(fixture(t, "register-response.json"))
+		case "/service/2/app_alert_check/":
+			w.WriteHeader(http.StatusOK)
+		case protocol.PathPlayback:
+			if r.Header.Get("Content-Encoding") != "gzip" {
+				t.Errorf("unexpected legacy playback request before multi fallback")
+			}
+			singleCalls++
+			_, _ = w.Write([]byte(`{"code":0,"data":{}}`))
+		case protocol.PathPlaybackV5:
+			multiCalls++
+			_, _ = w.Write(fixture(t, "clear-playback.json"))
+		case protocol.PathVideoTab:
+			t.Errorf("video_tab should not be needed after multi playback succeeds")
+			w.WriteHeader(http.StatusOK)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+	client, _ := testClient(t, handler)
+	playback, err := client.ResolvePlayback(context.Background(), "7100000000000201", sdk.PlaybackOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if playback == nil || len(playback.Streams) != 2 {
+		t.Fatalf("playback = %+v", playback)
+	}
+	if singleCalls != 1 || multiCalls != 1 || !containsPath(paths, protocol.PathPlaybackV5) {
+		t.Fatalf("single=%d multi=%d paths=%v", singleCalls, multiCalls, paths)
+	}
+}
+
 func containsPath(paths []string, want string) bool {
 	for _, path := range paths {
 		if path == want {

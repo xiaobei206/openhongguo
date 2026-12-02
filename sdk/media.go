@@ -121,10 +121,7 @@ func (e *playbackModelError) Unwrap() error {
 // resolvePlaybackV5Model signs, sends and parses a V5 route. Parsing errors
 // are marked separately so the caller can try another route for unusable data.
 func (c *Client) resolvePlaybackV5Model(ctx context.Context, p *DeviceProfile, path string, body []byte, episodeID string) (*model.Playback, error) {
-	raw, err := func() ([]byte, error) {
-		response, routeErr := c.resolvePlaybackV5Route(ctx, p, path, body)
-		return response, routeErr
-	}()
+	raw, err := c.resolvePlaybackV5Route(ctx, p, path, body)
 	if err != nil {
 		return nil, err
 	}
