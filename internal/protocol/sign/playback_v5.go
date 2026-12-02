@@ -62,7 +62,7 @@ func (s *PlaybackV5Signer) Sign(pairs [][2]string, nowMillis int64, body []byte,
 		}
 		headers := map[string]string{
 			"x-khronos":     strconv.FormatUint(uint64(ts), 10),
-			"x-gorgon":      xGorgon(query, body, body != nil, ts, ent.GorgonRandom),
+			"x-gorgon":      xGorgonWithFlags(query, body, body != nil, ts, ent.GorgonRandom, [2]byte{}, 0x040a0300),
 			"x-argus":       argusHeader(query, bodyMD5, ts, randUint32(), aid, queryValue(query, "device_id"), queryValue(query, "iid")),
 			"x-ladon":       ladonHeader(ts, randUint32(), aid),
 			"x-helios":      playbackV5Helios(ts, ent.HeliosRandom),
@@ -154,7 +154,7 @@ func (s *PlaybackV5Signer) medusa(query string, queryHash [32]byte, bodyMD5 [16]
 	nested := concat(protoSInt(1, 305), protoSInt(2, 4), protoSInt(3, 694367), protoSInt(5, 1621072674))
 
 	digest := playbackV5Hash(queryHash, bodyMD5, ts)
-	flags, _ := hex.DecodeString("4480000000000000")
+	flags := make([]byte, 8)
 	f24 := `{"cmr":16777216,"cmr2":16777216,"un_h":11,"vpn":0,"kd":0,"dyn":"","do":1,"tk":true}`
 	message := concat(
 		protoBytes(1, playbackV5Magic), protoSInt(2, 5), protoSInt(3, int64(entropy.MessageRandom)),
