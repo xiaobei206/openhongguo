@@ -69,7 +69,7 @@ func TestPlaybackV5PairsCarryKlinkEGDIOnlyWhenPresent(t *testing.T) {
 
 func TestPlaybackSingleBodyUsesSingleEpisodeRequestShape(t *testing.T) {
 	const episodeID = "7100000000000301"
-	body, err := PlaybackSingleBody(episodeID)
+	body, err := PlaybackSingleBodyFor(episodeID, model.ContentMotionComic, 3)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +101,37 @@ func TestPlaybackSingleBodyUsesSingleEpisodeRequestShape(t *testing.T) {
 	if err := json.Unmarshal(payload["biz_param"], &biz); err != nil {
 		t.Fatal(err)
 	}
-	if biz["device_level"] != float64(1) || biz["video_platform"] != float64(3) || biz["need_all_video_definition"] != true {
+	if biz["device_level"] != float64(3) || biz["video_platform"] != float64(3) || biz["need_all_video_definition"] != true {
 		t.Fatalf("single route biz_param = %#v", biz)
+	}
+	for key, want := range map[string]any{
+		"disable_digg_stat": false,
+		"disable_video_relate_book": false,
+		"from_video_id": "",
+		"source": float64(4),
+	} {
+		if biz[key] != want {
+			t.Errorf("biz_param[%q] = %#v, want %#v", key, biz[key], want)
+		}
+	}
+	var contentType int
+	if err := json.Unmarshal(payload["content_type"], &contentType); err != nil || contentType != int(model.ContentMotionComic) {
+		t.Fatalf("content_type = %s, err=%v", payload["content_type"], err)
+	}
+}
+
+func TestPlaybackV5PairsUseROMVersionAndNativeUserAgent(t *testing.T) {
+	device := model.DefaultDevice
+	id := SearchIdentity{Device: device}
+	pairs := make(map[string]string)
+	for _, pair := range PlaybackV5Pairs(id) {
+		pairs[pair[0]] = pair[1]
+	}
+	if got, want := pairs["rom_version"], device.PlaybackROMVersion(); got != want {
+		t.Fatalf("rom_version = %q, want %q", got, want)
+	}
+	ua := PlaybackUserAgent(device)
+	if !strings.Contains(ua, "tt-ok/3.12.13.20") || strings.Contains(ua, "Cronet/") {
+		t.Fatalf("playback User-Agent does not match native app: %q", ua)
 	}
 }
