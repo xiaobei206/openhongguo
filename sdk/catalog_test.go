@@ -1530,6 +1530,8 @@ func TestResolvePlaybackFallsBackToVideoTab(t *testing.T) {
 
 func TestResolvePlaybackFallsBackToLegacyWhenVideoTabIsEmpty(t *testing.T) {
 	var paths []string
+	var singleCalls int
+	var legacySeen bool
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		paths = append(paths, r.URL.Path)
 		switch r.URL.Path {
@@ -1539,6 +1541,15 @@ func TestResolvePlaybackFallsBackToLegacyWhenVideoTabIsEmpty(t *testing.T) {
 		case protocol.PathPlaybackV5, protocol.PathVideoTab:
 			w.WriteHeader(http.StatusOK)
 		case protocol.PathPlayback:
+			if r.Header.Get("Content-Encoding") == "gzip" {
+				// The new single-model request uses this path with a gzip body.
+				singleCalls++
+				w.WriteHeader(http.StatusOK)
+				return
+			}
+			// The legacy bodyless-by-route version reuses PathPlayback, but is
+			// distinguishable from the single-model request by its lack of gzip.
+			legacySeen = true
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write(fixture(t, "clear-playback.json"))
 		default:
@@ -1553,8 +1564,8 @@ func TestResolvePlaybackFallsBackToLegacyWhenVideoTabIsEmpty(t *testing.T) {
 	if len(playback.Streams) != 2 {
 		t.Fatalf("playback = %+v", playback)
 	}
-	if !containsPath(paths, protocol.PathVideoTab) || !containsPath(paths, protocol.PathPlayback) {
-		t.Fatalf("paths = %v", paths)
+	if singleCalls != 2 || !legacySeen || !containsPath(paths, protocol.PathPlaybackV5) || !containsPath(paths, protocol.PathVideoTab) {
+		t.Fatalf("singleCalls=%d legacySeen=%v paths=%v", singleCalls, legacySeen, paths)
 	}
 }
 
