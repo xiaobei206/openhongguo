@@ -242,13 +242,13 @@ func playbackRouteUnavailable(err error) bool {
 }
 
 // resolveVideoTab asks the bodyless video_tab route for the episode model.
-// It is a fallback for V5 player POST responses that contain no model.
+// It is the preferred single-episode route, with a host failover for empty or unavailable responses.
 func (c *Client) resolveVideoTab(ctx context.Context, p *DeviceProfile, episodeID string) ([]byte, error) {
 	// []byte{} means MD5(empty) to PlaybackV5Signer. nil means a 16-byte zero
 	// digest and is not equivalent. The actual GET remains bodyless.
 	origins := []string{c.apiOrigin}
 	if c.apiOrigin == defaultAPIOrigin {
-		origins = []string{"https://api5-normal-sinfonlineb.fqnovel.com", c.apiOrigin}
+		origins = []string{c.apiOrigin, "https://api5-normal-sinfonlineb.fqnovel.com"}
 	}
 	var lastErr error
 	for index, origin := range origins {
@@ -256,7 +256,7 @@ func (c *Client) resolveVideoTab(ctx context.Context, p *DeviceProfile, episodeI
 			return nil, err
 		}
 		query, signed, err := c.playbackSigner.Sign(
-			protocol.VideoTabPairs(episodeID, c.identity(p)), c.clock().UnixMilli(), []byte{}, nil,
+			protocol.VideoTabPairs(episodeID, c.identity(p)), c.clock().UnixMilli(), nil, nil,
 		)
 		if err != nil {
 			return nil, err

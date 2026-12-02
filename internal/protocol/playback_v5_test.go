@@ -46,6 +46,15 @@ func TestVideoTabPairsUseIdentityDevice(t *testing.T) {
 	if got["iid"] != id.InstallID || got["cdid"] != id.CDID || got["device_id"] != id.DeviceID {
 		t.Fatalf("VideoTabPairs lost persisted anonymous identity: %#v", got)
 	}
+	for key, want := range map[string]string{
+		"need_all_video_definition": "true",
+		"need_mp4_align":            "false",
+		"use_os_player":             "false",
+	} {
+		if got[key] != want {
+			t.Errorf("VideoTabPairs[%q] = %q, want %q", key, got[key], want)
+		}
+	}
 }
 
 func TestPlaybackV5PairsCarryKlinkEGDIOnlyWhenPresent(t *testing.T) {
