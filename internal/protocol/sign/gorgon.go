@@ -26,6 +26,13 @@ func rc4Gorgon(data, key []byte) []byte {
 }
 
 func xGorgon(query string, body []byte, hasBody bool, khronos, random uint32) string {
+	return xGorgonWithFlags(query, body, hasBody, khronos, random, [2]byte{0x40, 0x01}, gorgonSDKVersion)
+}
+
+// xGorgonWithFlags builds the Gorgon envelope with profile-specific flags and SDK code.
+// Playback V5 uses clean device flags and its 4.10 SDK code; legacy signing keeps
+// the previous defaults through xGorgon above.
+func xGorgonWithFlags(query string, body []byte, hasBody bool, khronos, random uint32, flags [2]byte, sdkCode uint32) string {
 	queryMD5 := md5Raw([]byte(query))
 	bodyMD5 := [16]byte{}
 	if hasBody {
@@ -35,9 +42,9 @@ func xGorgon(query string, body []byte, hasBody bool, khronos, random uint32) st
 	input = append(input, queryMD5[:4]...)
 	input = append(input, bodyMD5[:4]...)
 	input = append(input, 0, 0, 0, 0)
-	input = append(input, le32(gorgonSDKVersion)...)
+	input = append(input, le32(sdkCode)...)
 	input = append(input, be32(khronos)...)
-	key := []byte{0x4a, 0x40, 0x16, byte((random >> 8) & 255), 0x47, 0x6c, 0x01, byte(random & 255)}
+	key := []byte{0x4a, flags[0], 0x16, byte((random >> 8) & 255), 0x47, 0x6c, flags[1], byte(random & 255)}
 	out := rc4Gorgon(input, key)
 	n := len(out)
 	for i := 0; i < n; i++ {
@@ -49,7 +56,7 @@ func xGorgon(query string, body []byte, hasBody bool, khronos, random uint32) st
 		}
 		out[i] = byte(^(reverseBits(next^swapped) ^ 20))
 	}
-	result := []byte{0x84, 0x04, byte(random & 255), byte((random >> 8) & 255), 0x40, 0x01}
+	result := []byte{0x84, 0x04, byte(random & 255), byte((random >> 8) & 255), flags[0], flags[1]}
 	result = append(result, out...)
 	return hex.EncodeToString(result)
 }
