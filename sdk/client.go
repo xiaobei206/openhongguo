@@ -55,6 +55,9 @@ type Client struct {
 	// deviceResets 是一次调用最多换几台新设备（0 表示不换）。
 	deviceResets int
 	resetter     deviceResetter
+	// episodeTypes caches content_type from catalogue responses for ID-only mobile playback calls.
+	episodeTypeMu sync.RWMutex
+	episodeTypes  map[string]model.ContentType
 	// durations 记住各集的时长，供 ListDanmaku 使用。
 	durations durationCache
 }
@@ -113,6 +116,7 @@ func NewClient(opts Options) (*Client, error) {
 	}
 	return &Client{
 		device:        opts.Device.OrDefault(),
+		episodeTypes:  make(map[string]model.ContentType),
 		retryAttempts: attempts,
 		deviceResets:  resets,
 		transport:     transport, profileStore: opts.ProfileStore,
