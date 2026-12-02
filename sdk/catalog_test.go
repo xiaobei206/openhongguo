@@ -549,7 +549,9 @@ func assertAnonymousWire(t *testing.T, seen []captured) {
 				strings.Contains(string(plain), "mixed_video_id_map") ||
 				strings.Contains(string(plain), "dr_scene") ||
 				!strings.Contains(string(plain), `"video_platform":3`) ||
-				!strings.Contains(string(plain), `"device_level":1`) {
+				!strings.Contains(string(plain), `"device_level":3`) ||
+				!strings.Contains(string(plain), `"content_type":1`) ||
+				!strings.Contains(string(plain), `"source":4`) {
 				t.Fatalf("single playback body = %s", plain)
 			}
 			if hit.Header.Get("x-medusa") == "" || hit.Header.Get("x-helios") == "" || hit.Header.Get("x-khronos") == "" || hit.Header.Get("x-ss-stub") == "" {
