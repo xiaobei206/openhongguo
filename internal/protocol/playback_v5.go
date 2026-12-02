@@ -24,11 +24,10 @@ const (
 	PlaybackVersionName = "7.4.3.32"
 )
 
-// PlaybackUserAgent is the Cronet User-Agent the 7.4.3.32 client sends with
-// the V5 playback request: UserAgent's format with the playback version.
+// PlaybackUserAgent matches the native Android player's tt-ok User-Agent.
 func PlaybackUserAgent(d model.Device) string {
 	d = d.OrDefault()
-	return fmt.Sprintf("%s/%d (Linux; U; Android %s; zh_CN; %s; Build/%s; Cronet/TTNetVersion:8d40f833 2026-03-03 QuicVersion:21ac1950 2025-11-18)",
+	return fmt.Sprintf("%s/%d (Linux; U; Android %s; zh_CN; %s; Build/%s;tt-ok/3.12.13.20)",
 		Package, PlaybackVersionCode, d.OSVersion, d.Model, d.Build)
 }
 
@@ -71,6 +70,7 @@ func PlaybackV5Pairs(id SearchIdentity) [][2]string {
 		{"need_personal_recommend", "1"},
 		{"player_so_load", "1"},
 		{"is_android_pad_screen", pad},
+		{"rom_version", d.PlaybackROMVersion()},
 		{"iid", id.InstallID},
 		{"device_id", id.DeviceID},
 	}
@@ -134,19 +134,25 @@ func VideoTabPairs(episodeID string, id SearchIdentity) [][2]string {
 	)
 }
 
-// PlaybackV5Body 只压缩一次；调用方将返回的原始字节同时用于签名和发送。
-//
-// device_level 保持 1，和 App 的 3 不同：3 会让服务端把 1080p 以下的码流
-// 都换成 bytevc2（2026-11-18 实测），App 自带解码器，ffmpeg 和 mpv 都解不了；
-// 1 下发的全是 bytevc1。
+// PlaybackV5Body builds the compatibility multi-model request. It keeps the
+// conservative ByteVC1 profile for clients whose decoders cannot handle ByteVC2.
 func PlaybackV5Body(episodeID string) ([]byte, error) {
+	return PlaybackV5BodyFor(episodeID, model.ContentMotionComic)
+}
+
+// PlaybackV5BodyFor selects the mixed-video map using the episode's real
+// content type, rather than assuming every episode is a motion comic.
+func PlaybackV5BodyFor(episodeID string, contentType model.ContentType) ([]byte, error) {
+	if contentType == model.ContentUnknown {
+		contentType = model.ContentShortSeries
+	}
 	body, err := jsonMarshal(map[string]any{
 		"biz_param": map[string]any{
 			"detail_page_version": 0, "device_level": 1, "disable_digg_stat": false,
 			"disable_video_relate_book": false, "need_all_video_definition": true,
 			"need_mp4_align": false, "use_os_player": false, "use_server_dns": false, "video_platform": 1024,
 		},
-		"mixed_video_id_map": map[string][]string{"1004": {episodeID}},
+		"mixed_video_id_map": map[string][]string{strconv.Itoa(int(contentType)): {episodeID}},
 		"dr_scene":           "player",
 	})
 	if err != nil {
@@ -155,21 +161,38 @@ func PlaybackV5Body(episodeID string) ([]byte, error) {
 	return gzipPlaybackBody(body)
 }
 
-// PlaybackSingleBody builds the single-episode V5 body used by
-// /novel/player/video_model/v1/. Its video_id field replaces the batch map;
-// the single route uses device_level=1 and video_platform=3 by default.
+// PlaybackSingleBody mirrors the native single-episode request for a regular
+// short-series episode. ResolvePlayback uses PlaybackSingleBodyFor with the
+// content type learned from the episode catalogue.
 func PlaybackSingleBody(episodeID string) ([]byte, error) {
+	return PlaybackSingleBodyFor(episodeID, model.ContentShortSeries, 3)
+}
+
+// PlaybackSingleBodyFor builds the captured /novel/player/video_model/v1/
+// body, including content_type and the full biz_param set used by the app.
+func PlaybackSingleBodyFor(episodeID string, contentType model.ContentType, deviceLevel int) ([]byte, error) {
+	if contentType == model.ContentUnknown {
+		contentType = model.ContentShortSeries
+	}
+	if deviceLevel <= 0 {
+		deviceLevel = 3
+	}
 	body, err := jsonMarshal(map[string]any{
 		"biz_param": map[string]any{
 			"detail_page_version":       0,
-			"device_level":              1,
+			"device_level":              deviceLevel,
+			"disable_digg_stat":         false,
+			"disable_video_relate_book": false,
+			"from_video_id":             "",
 			"need_all_video_definition": true,
 			"need_mp4_align":            false,
+			"source":                    4,
 			"use_os_player":             false,
 			"use_server_dns":            false,
 			"video_platform":            3,
 		},
-		"video_id": episodeID,
+		"content_type": int(contentType),
+		"video_id":     episodeID,
 	})
 	if err != nil {
 		return nil, err
