@@ -187,3 +187,4 @@ func gzipPlaybackBody(body []byte) ([]byte, error) {
 		return nil, err
 	}
 	return output.Bytes(), nil
+}
