@@ -12,24 +12,40 @@ import (
 	"github.com/beilunyang/openhongguo/sdk/model"
 )
 
-// PlaybackOptions 预留给码流规格或接口的选择。
-type PlaybackOptions struct{}
+// PlaybackOptions controls the native playback request profile. ContentType can
+// be supplied when playback is resolved without first loading the episode's series.
+// DeviceLevel defaults to 3, matching the captured native single-episode flow.
+type PlaybackOptions struct {
+	ContentType model.ContentType
+	DeviceLevel int
+}
 
 // ResolvePlayback 加载一集的各清晰度地址、编码和码率。
 // 优先使用 V5 手机端协议，空响应或接口不支持时兼容旧播放接口。
 // 受保护的模型与 ErrDRMProtected 一起返回，可继续交给 ContentKey。
-func (c *Client) ResolvePlayback(ctx context.Context, episodeID string, _ PlaybackOptions) (*model.Playback, error) {
+func (c *Client) ResolvePlayback(ctx context.Context, episodeID string, opts PlaybackOptions) (*model.Playback, error) {
 	if !validID(episodeID) {
 		return nil, fmt.Errorf("invalid episode ID")
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	singleBody, err := protocol.PlaybackSingleBody(episodeID)
+	contentType := opts.ContentType
+	if contentType == model.ContentUnknown {
+		contentType = c.playbackContentType(episodeID)
+	}
+	if contentType == model.ContentUnknown {
+		contentType = model.ContentShortSeries
+	}
+	deviceLevel := opts.DeviceLevel
+	if deviceLevel <= 0 {
+		deviceLevel = 3
+	}
+	singleBody, err := protocol.PlaybackSingleBodyFor(episodeID, contentType, deviceLevel)
 	if err != nil {
 		return nil, err
 	}
-	multiBody, err := protocol.PlaybackV5Body(episodeID)
+	multiBody, err := protocol.PlaybackV5BodyFor(episodeID, contentType)
 	if err != nil {
 		return nil, err
 	}
@@ -140,13 +156,24 @@ func (c *Client) resolvePlaybackV5Route(ctx context.Context, p *DeviceProfile, p
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		query, headers, err := c.playbackSigner.Sign(protocol.PlaybackV5Pairs(c.identity(p)), c.clock().UnixMilli(), body, nil)
+		ticket := c.clock().UnixMilli()
+		query, headers, err := c.playbackSigner.Sign(protocol.PlaybackV5Pairs(c.identity(p)), ticket, body, nil)
 		if err != nil {
 			return nil, err
 		}
-		headers = anonymousHeaders(c, p, c.clock().UnixMilli(), headers)
+		headers = anonymousHeaders(c, p, ticket, headers)
 		headers["User-Agent"] = protocol.PlaybackUserAgent(c.deviceOf(p))
 		headers["Accept"] = "application/json; charset=utf-8,application/x-protobuf"
+		headers["x-ss-req-ticket"] = fmt.Sprint(ticket)
+		headers["sdk-version"] = "2"
+		headers["passport-sdk-version"] = "5051452"
+		headers["x-vc-bdturing-sdk-version"] = "4.0.3.cn"
+		if p.StoreRegion != "" {
+			headers["x-tt-store-region"] = p.StoreRegion
+		}
+		if p.StoreRegionSrc != "" {
+			headers["x-tt-store-region-src"] = p.StoreRegionSrc
+		}
 		headers["x-xs-from-web"] = "0"
 		headers["Content-Encoding"] = "gzip"
 		raw, _, err := c.doRaw(ctx, "POST", c.apiOrigin+path+"?"+query, headers, body)
