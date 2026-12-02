@@ -12,7 +12,7 @@ import (
 const (
 	// PathPlaybackSingle is the preferred single-episode route introduced in
 	// the current mobile playback flow.
-	PathPlaybackSingle = "/novel/player/video_model/v1/"
+	PathPlaybackSingle  = "/novel/player/video_model/v1/"
 	// PathPlaybackV5 is the compatibility multi-model route. dr_scene is in the
 	// signed request body, not a path segment.
 	PathPlaybackV5      = "/novel/player/multi_video_model/v1/"
