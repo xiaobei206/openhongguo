@@ -96,7 +96,6 @@ func TestPlaybackV5SecDeviceTokenIs25CharsAndPrefixed(t *testing.T) {
 	}
 }
 
-
 func TestPlaybackV5UsesRealArgusAndLadonEnvelopes(t *testing.T) {
 	s := NewPlaybackV5Signer(1_794_000_000_000)
 	_, headers, err := s.Sign([][2]string{
