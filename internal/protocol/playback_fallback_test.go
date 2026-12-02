@@ -9,8 +9,8 @@ import (
 func TestPlaybackFallbackAPIExtractsStringEncodedV5Model(t *testing.T) {
 	const episodeID = "7100000000000201"
 	modelBody := map[string]any{
-		"video_id": "video",
-		"video_list": []any{},
+		"video_id":     "video",
+		"video_list":   []any{},
 		"fallback_api": "https://play-test.fqnovel.com/fallback?token=signed",
 	}
 	encoded, err := json.Marshal(modelBody)
@@ -93,9 +93,9 @@ func TestParsePlaybackFallbackReadsVideoInfoData(t *testing.T) {
 						"video_meta": map[string]any{
 							"definition": "720p",
 							"codec_type": "h264",
-							"vwidth": 1280,
-							"vheight": 720,
-							"bitrate": 900000,
+							"vwidth":     1280,
+							"vheight":    720,
+							"bitrate":    900000,
 						},
 					},
 				},

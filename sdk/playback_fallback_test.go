@@ -42,15 +42,15 @@ func (t *fallbackInterceptTransport) Do(ctx context.Context, req *sdk.Request) (
 func TestResolvePlaybackUsesFallbackAPIForByteVC2OnlyModel(t *testing.T) {
 	const episodeID = "7100000000000201"
 	modelBytes, err := json.Marshal(map[string]any{
-		"status": 10,
-		"video_id": "primary-video",
-		"media_type": "video",
+		"status":     10,
+		"video_id":   "primary-video",
+		"media_type":     "video",
 		"video_list": []any{
 			map[string]any{
 				"main_url": "https://media.invalid/bytevc2.mp4",
 				"video_meta": map[string]any{
 					"definition": "720p", "codec_type": "bytevc2",
-					"vwidth": 1280, "vheight": 720, "bitrate": 950000,
+					"vwidth":     1280, "vheight":    720, "bitrate": 950000,
 				},
 			},
 		},
@@ -70,7 +70,7 @@ func TestResolvePlaybackUsesFallbackAPIForByteVC2OnlyModel(t *testing.T) {
 		"code": 0,
 		"video_info": map[string]any{
 			"data": map[string]any{
-				"video_id": "fallback-video",
+				"video_id":       "fallback-video",
 				"media_type": "video",
 				"video_duration": 42,
 				"video_list": []any{
@@ -78,7 +78,7 @@ func TestResolvePlaybackUsesFallbackAPIForByteVC2OnlyModel(t *testing.T) {
 						"main_url": "https://media.invalid/h264.mp4",
 						"video_meta": map[string]any{
 							"definition": "720p", "codec_type": "h264",
-							"vwidth": 1280, "vheight": 720, "bitrate": 900000,
+							"vwidth": 1280, "vheight": 720, "bitrate":    900000,
 						},
 					},
 				},

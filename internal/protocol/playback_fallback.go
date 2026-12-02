@@ -30,7 +30,7 @@ func PlaybackFallbackAPI(raw []byte, episodeID string) string {
 
 func playbackEntry(raw []byte, episodeID string) (map[string]json.RawMessage, error) {
 	var env struct {
-		Code flexString `json:"code"`
+		Code flexString                 `json:"code"`
 		Data map[string]json.RawMessage `json:"data"`
 	}
 	if err := json.Unmarshal(raw, &env); err != nil {
