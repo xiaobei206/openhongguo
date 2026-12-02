@@ -50,7 +50,7 @@ func TestResolvePlaybackUsesFallbackAPIForByteVC2OnlyModel(t *testing.T) {
 				"main_url": "https://media.invalid/bytevc2.mp4",
 				"video_meta": map[string]any{
 					"definition": "720p", "codec_type": "bytevc2",
-					"vwidth":     1280, "vheight":    720, "bitrate": 950000,
+					"vwidth": 1280, "vheight": 720, "bitrate": 950000,
 				},
 			},
 		},
@@ -78,7 +78,7 @@ func TestResolvePlaybackUsesFallbackAPIForByteVC2OnlyModel(t *testing.T) {
 						"main_url": "https://media.invalid/h264.mp4",
 						"video_meta": map[string]any{
 							"definition": "720p", "codec_type": "h264",
-							"vwidth": 1280, "vheight": 720, "bitrate":    900000,
+							"vwidth": 1280, "vheight": 720, "bitrate": 900000,
 						},
 					},
 				},
