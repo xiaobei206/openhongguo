@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/beilunyang/openhongguo/internal/drm"
@@ -78,12 +79,11 @@ func (c *Client) ResolvePlayback(ctx context.Context, episodeID string, opts Pla
 				multiErr := err
 				tabRaw, tabErr := c.resolveVideoTab(ctx, p, episodeID)
 				if tabErr == nil && len(tabRaw) > 0 {
-					playback, tabErr = protocol.ParsePlayback(tabRaw, episodeID)
-					if tabErr != nil {
-						tabErr = &playbackModelError{cause: tabErr}
-					} else if playback.Protected {
-						return playback, ErrDRMProtected
-					} else {
+					playback, tabErr = c.parsePlaybackWithFallback(ctx, p, tabRaw, episodeID)
+					if tabErr == nil {
+						if playback.Protected {
+							return playback, ErrDRMProtected
+						}
 						return playback, nil
 					}
 				}
@@ -109,7 +109,7 @@ func (c *Client) ResolvePlayback(ctx context.Context, episodeID string, opts Pla
 					}
 					return nil, legacyErr
 				}
-				playback, err = protocol.ParsePlayback(raw, episodeID)
+				playback, err = c.parsePlaybackWithFallback(ctx, p, raw, episodeID)
 				if err != nil {
 					return nil, err
 				}
@@ -141,11 +141,168 @@ func (c *Client) resolvePlaybackV5Model(ctx context.Context, p *DeviceProfile, p
 	if err != nil {
 		return nil, err
 	}
-	playback, err := protocol.ParsePlayback(raw, episodeID)
+	playback, err := c.parsePlaybackWithFallback(ctx, p, raw, episodeID)
 	if err != nil {
-		return nil, &playbackModelError{cause: err}
+		return nil, err
 	}
 	return playback, nil
+}
+
+func (c *Client) parsePlaybackWithFallback(ctx context.Context, p *DeviceProfile, raw []byte, episodeID string) (*model.Playback, error) {
+	playback, parseErr := protocol.ParsePlayback(raw, episodeID)
+	fallbackAPI := protocol.PlaybackFallbackAPI(raw, episodeID)
+	if fallbackAPI == "" {
+		if parseErr != nil {
+			return nil, &playbackModelError{cause: parseErr}
+		}
+		return playback, nil
+	}
+
+	alternate, _ := c.resolvePlaybackFallback(ctx, p, fallbackAPI, episodeID)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if parseErr != nil {
+		if alternate != nil {
+			return alternate, nil
+		}
+		return nil, &playbackModelError{cause: parseErr}
+	}
+	if alternate == nil {
+		return playback, nil
+	}
+	return mergePlaybackModels(playback, alternate), nil
+}
+
+func (c *Client) resolvePlaybackFallback(ctx context.Context, p *DeviceProfile, fallbackAPI, episodeID string) (*model.Playback, error) {
+	variants := []string{
+		"codec_type=1&force_codec=h264",
+		"codec_type=1",
+		"codec_type=3",
+		"codec_type=0&force_codec=h264",
+		"",
+	}
+	for i, variant := range variants {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		rawURL, err := protocol.PlaybackFallbackURL(fallbackAPI, variant)
+		if err != nil {
+			return nil, err
+		}
+		headers := map[string]string{
+			"User-Agent": protocol.PlaybackUserAgent(c.deviceOf(p)),
+			"Accept":     "application/json",
+		}
+		body, _, requestErr := c.doRaw(ctx, "GET", rawURL, headers, nil)
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if requestErr != nil {
+			if c.logger != nil {
+				c.logger.Printf("playback fallback_api attempt=%d/%d result=request_error", i+1, len(variants))
+			}
+			continue
+		}
+		alternate, parseErr := protocol.ParsePlaybackFallback(body, episodeID)
+		if parseErr != nil {
+			if c.logger != nil {
+				c.logger.Printf("playback fallback_api attempt=%d/%d result=model_unavailable", i+1, len(variants))
+			}
+			continue
+		}
+		if c.logger != nil {
+			c.logger.Printf("playback fallback_api attempt=%d/%d result=success", i+1, len(variants))
+		}
+		return alternate, nil
+	}
+	return nil, fmt.Errorf("playback fallback API has no usable rendition")
+}
+
+func mergePlaybackModels(primary, alternate *model.Playback) *model.Playback {
+	if primary == nil {
+		return alternate
+	}
+	if alternate == nil {
+		return primary
+	}
+	merged := *primary
+	merged.Streams = append([]model.Stream(nil), primary.Streams...)
+	keyChanged := false
+	for _, candidate := range alternate.Streams {
+		key := playbackStreamKey(candidate)
+		match := -1
+		for i, existing := range merged.Streams {
+			if playbackStreamKey(existing) == key {
+				match = i
+				break
+			}
+		}
+		if match < 0 {
+			merged.Streams = append(merged.Streams, candidate)
+			if candidate.Protected {
+				keyChanged = true
+			}
+			continue
+		}
+		if playbackCodecRank(candidate.Codec) < playbackCodecRank(merged.Streams[match].Codec) {
+			merged.Streams[match] = candidate
+			if candidate.Protected {
+				keyChanged = true
+			}
+		}
+	}
+	if alternate.KeyMaterial != "" && (merged.KeyMaterial == "" || keyChanged) {
+		merged.KeyMaterial = alternate.KeyMaterial
+	}
+	if merged.VideoID == "" {
+		merged.VideoID = alternate.VideoID
+	}
+	if merged.MediaType == "" {
+		merged.MediaType = alternate.MediaType
+	}
+	if merged.DurationSeconds == 0 {
+		merged.DurationSeconds = alternate.DurationSeconds
+	}
+	if merged.ExpiresAt == 0 {
+		merged.ExpiresAt = alternate.ExpiresAt
+	}
+	if merged.AudioURL == "" {
+		merged.AudioURL = alternate.AudioURL
+	}
+	merged.Protected = len(merged.Streams) > 0
+	for _, stream := range merged.Streams {
+		if !stream.Protected {
+			merged.Protected = false
+			break
+		}
+	}
+	return &merged
+}
+
+func playbackStreamKey(stream model.Stream) string {
+	if definition := strings.TrimSpace(stream.Definition); definition != "" {
+		return "definition:" + strings.ToLower(definition)
+	}
+	if stream.Width > 0 && stream.Height > 0 {
+		return fmt.Sprintf("size:%dx%d", stream.Width, stream.Height)
+	}
+	return "url:" + stream.URL
+}
+
+func playbackCodecRank(codec string) int {
+	codec = strings.ToLower(strings.TrimSpace(codec))
+	codec = strings.NewReplacer(".", "", "-", "", "_", "", " ", "").Replace(codec)
+	switch {
+	case strings.Contains(codec, "h264"), strings.Contains(codec, "avc"):
+		return 0
+	case strings.Contains(codec, "h265"), strings.Contains(codec, "hevc"):
+		return 1
+	case strings.Contains(codec, "bytevc2"), strings.Contains(codec, "bvc2"), strings.Contains(codec, "vvc"), strings.Contains(codec, "h266"):
+		return 3
+	default:
+		return 2
+	}
 }
 
 // resolvePlaybackV5Route signs and sends one compressed V5 route. Empty 200

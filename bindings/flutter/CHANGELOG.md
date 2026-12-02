@@ -2,7 +2,7 @@
 
 - Add the single-episode `video_tab/video_model/v1/` endpoint as a compatibility fallback after the native single and multi-model POST routes, retaining the legacy fallback.
 - Reuse one persisted device profile across video_tab and POST playback requests instead of mixing one anonymous identity with hard-coded handset metadata; keep the verified V5 signature implementation unchanged.
-- Filter ByteVC2/VVC renditions when a compatible H.264/HEVC option exists, and fail clearly when every route only supplies ByteVC2 so the SDK does not report a false-success audio-only stream. Add `Playback.SelectCompatible` for callers that need to prefer AVC/H.264.
+- Read `fallback_api` from V5 playback models and retry the upstream's four compatible-codec query variants plus the unmodified fallback URL, preferring H.264 over HEVC for matching definitions; reject ByteVC2/VVC-only models so route fallback can continue instead of returning an audio-only stream. Add `Playback.SelectCompatible` for callers that want to prefer AVC/H.264.
 - Normalize over-declared HEVC level metadata in decrypted MP4 files, synchronizing `hvcC`, VPS and SPS without changing atom sizes or media sample bytes.
 - Add regression tests for route profile consistency, AVC selection, and HEVC metadata patching.
 
