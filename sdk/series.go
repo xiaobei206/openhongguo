@@ -70,6 +70,9 @@ func (c *Client) GetSeriesBatch(ctx context.Context, seriesIDs []string) ([]mode
 			if err != nil {
 				return nil, err
 			}
+			for _, detail := range got {
+				c.rememberEpisodeContentTypes(detail.Series, detail.Episodes)
+			}
 			for id, d := range got {
 				found[id] = d
 			}
@@ -119,7 +122,40 @@ func (c *Client) seriesDetail(ctx context.Context, seriesID string) (*model.Seri
 	if err != nil {
 		return nil, nil, err
 	}
-	return protocol.ParseSeries(raw)
+	series, episodes, err := protocol.ParseSeries(raw)
+	if err != nil {
+		return nil, nil, err
+	}
+	c.rememberEpisodeContentTypes(series, episodes)
+	return series, episodes, nil
+}
+
+// rememberEpisodeContentTypes keeps catalogue content types available to the
+// ID-only playback API used by the mobile bindings.
+func (c *Client) rememberEpisodeContentTypes(series *model.Series, episodes []model.Episode) {
+	if series == nil || len(episodes) == 0 {
+		return
+	}
+	c.episodeTypeMu.Lock()
+	defer c.episodeTypeMu.Unlock()
+	if len(c.episodeTypes) > 8192 {
+		clear(c.episodeTypes)
+	}
+	for _, episode := range episodes {
+		contentType := episode.ContentType
+		if contentType == model.ContentUnknown {
+			contentType = series.ContentType
+		}
+		if contentType != model.ContentUnknown && episode.ID != "" {
+			c.episodeTypes[episode.ID] = contentType
+		}
+	}
+}
+
+func (c *Client) playbackContentType(episodeID string) model.ContentType {
+	c.episodeTypeMu.RLock()
+	defer c.episodeTypeMu.RUnlock()
+	return c.episodeTypes[episodeID]
 }
 
 // AlbumOptions 留作选择合集界面之用。
