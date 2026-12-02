@@ -1569,7 +1569,6 @@ func TestResolvePlaybackFallsBackToLegacyWhenVideoTabIsEmpty(t *testing.T) {
 	}
 }
 
-
 func TestNonEmptyPlaybackResponseWithoutModelFallsBackToMulti(t *testing.T) {
 	var singleCalls, multiCalls int
 	var paths []string
