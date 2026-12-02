@@ -85,8 +85,12 @@ func argusHeader(query string, bodyMD5 [16]byte, ts, nonce uint32, aid, deviceID
 	counters := concat(
 		pbVarint(1, 1), pbVarint(2, 1), pbVarint(3, 1), pbVarint(7, 0xc792eccc),
 	)
+	deviceType := queryValue(query, "device_type")
+	if deviceType == "" {
+		deviceType = "NX551J"
+	}
 	device := concat(
-		pbString(1, "NX551J"), pbVarint(2, 8196), pbVarint(4, 0x80e0d800),
+		pbString(1, deviceType), pbVarint(2, 8196), pbVarint(4, 0x80e0d800),
 	)
 	bean := concat(
 		pbVarint(1, 1077940818),
