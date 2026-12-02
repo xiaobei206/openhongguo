@@ -88,6 +88,13 @@ func TestPlaybackV5EmitsCompleteMobileHeaderSuite(t *testing.T) {
 	if headers["x-xs-from-web"] != "0" {
 		t.Fatalf("x-xs-from-web = %q", headers["x-xs-from-web"])
 	}
+	gorgon, err := hex.DecodeString(headers["x-gorgon"])
+	if err != nil || len(gorgon) < 6 {
+		t.Fatalf("invalid x-gorgon header: %v", err)
+	}
+	if gorgon[4] != 0 || gorgon[5] != 0 {
+		t.Fatalf("playback V5 Gorgon risk flags are not clear: %x", gorgon[4:6])
+	}
 }
 func TestPlaybackV5SecDeviceTokenIs25CharsAndPrefixed(t *testing.T) {
 	token := playbackV5SecDeviceToken("abcdefghijklmnopqrstuvwx")
