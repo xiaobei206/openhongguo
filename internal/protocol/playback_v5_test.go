@@ -67,7 +67,6 @@ func TestPlaybackV5PairsCarryKlinkEGDIOnlyWhenPresent(t *testing.T) {
 	}
 }
 
-
 func TestPlaybackSingleBodyUsesSingleEpisodeRequestShape(t *testing.T) {
 	const episodeID = "7100000000000301"
 	body, err := PlaybackSingleBody(episodeID)
