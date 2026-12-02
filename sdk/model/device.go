@@ -17,6 +17,8 @@ type Device struct {
 	OSVersion string `json:"os_version"`
 	OSAPI     int    `json:"os_api"`
 	Build     string `json:"build"`
+	// ROMVersion is sent as rom_version; common release builds can derive it from Build.
+	ROMVersion string `json:"rom_version,omitempty"`
 	// Resolution 是 "height*width"，单位是像素；DPI 是屏幕密度，
 	// 单位是每英寸点数。
 	Resolution string `json:"resolution"`
@@ -34,6 +36,7 @@ var DefaultDevice = Device{
 	OSVersion:  "15",
 	OSAPI:      35,
 	Build:      "AQ3A.240812.002",
+	ROMVersion: "AQ3A.240812.002+release-keys",
 	Resolution: "1200*2670",
 	DPI:        460,
 	Channel:    "xiaomi_8662_64",
@@ -69,12 +72,29 @@ func (d Device) OrDefault() Device {
 	return d
 }
 
+// PlaybackROMVersion returns the rom_version associated with this device.
+// Custom ROMs can set ROMVersion explicitly; otherwise common release builds
+// use Build + "+release-keys".
+func (d Device) PlaybackROMVersion() string {
+	d = d.OrDefault()
+	if d.ROMVersion != "" {
+		return d.ROMVersion
+	}
+	if d.Build == "" {
+		return ""
+	}
+	if strings.HasSuffix(d.Build, "+release-keys") {
+		return d.Build
+	}
+	return d.Build + "+release-keys"
+}
+
 // Validate 拒绝会破坏 User-Agent 或查询参数的值：文本字段不得含控制字符、
 // 分号或括号，数字必须为正。
 func (d Device) Validate() error {
 	for name, v := range map[string]string{
 		"brand": d.Brand, "model": d.Model, "os_version": d.OSVersion,
-		"build": d.Build, "resolution": d.Resolution, "channel": d.Channel,
+		"build": d.Build, "rom_version": d.ROMVersion, "resolution": d.Resolution, "channel": d.Channel,
 	} {
 		if len(v) > 64 || strings.ContainsAny(v, ";()\r\n\t") {
 			return fmt.Errorf("device %s %q is not usable", name, v)
