@@ -106,10 +106,10 @@ func TestPlaybackSingleBodyUsesSingleEpisodeRequestShape(t *testing.T) {
 		t.Fatalf("single route biz_param = %#v", biz)
 	}
 	for key, want := range map[string]any{
-		"disable_digg_stat": false,
+		"disable_digg_stat":         false,
 		"disable_video_relate_book": false,
-		"from_video_id": "",
-		"source": float64(4),
+		"from_video_id":             "",
+		"source":                    float64(4),
 	} {
 		if biz[key] != want {
 			t.Errorf("biz_param[%q] = %#v, want %#v", key, biz[key], want)
