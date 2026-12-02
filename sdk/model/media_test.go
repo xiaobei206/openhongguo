@@ -36,3 +36,24 @@ func TestSelectReportsAvailableDefinitions(t *testing.T) {
 		t.Fatalf("err = %s", got)
 	}
 }
+
+func TestSelectCompatiblePrefersAVCAndFallsBackWhenUnavailable(t *testing.T) {
+	p := &Playback{Streams: []Stream{
+		{Definition: "1080p", Height: 1080, Bitrate: 5000, Codec: "hevc", URL: "https://media.invalid/1080-hevc.mp4"},
+		{Definition: "720p", Height: 720, Bitrate: 2500, Codec: "h264", URL: "https://media.invalid/720-avc.mp4"},
+		{Definition: "1080p", Height: 1080, Bitrate: 3500, Codec: "avc1", URL: "https://media.invalid/1080-avc.mp4"},
+	}}
+	got, err := p.SelectCompatible("")
+	if err != nil || got.URL != "https://media.invalid/1080-avc.mp4" {
+		t.Fatalf("compatible = %+v err = %v", got, err)
+	}
+	p.Streams = []Stream{{Definition: "1080p", Height: 1080, Codec: "hevc", URL: "https://media.invalid/1080-hevc.mp4"}}
+	got, err = p.SelectCompatible("best")
+	if err != nil || got.URL != "https://media.invalid/1080-hevc.mp4" {
+		t.Fatalf("fallback = %+v err = %v", got, err)
+	}
+	got, err = p.SelectCompatible("1080p")
+	if err != nil || got.URL != "https://media.invalid/1080-hevc.mp4" {
+		t.Fatalf("explicit quality = %+v err = %v", got, err)
+	}
+}

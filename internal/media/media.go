@@ -146,6 +146,13 @@ func (l *Launcher) Decrypt(ctx context.Context, src, audio, keyHex, path string,
 		}
 		return 0, fmt.Errorf("decrypt failed: %s", firstLine(msg))
 	}
+	// FFmpeg can preserve an upstream HEVC level flag that exceeds the actual
+	// frame dimensions. Correct hvcC, VPS and SPS in the decrypted MP4 so strict
+	// hardware decoders can initialize the video track.
+	if err := NormalizeHEVCLevelFile(path); err != nil {
+		_ = os.Remove(path)
+		return 0, fmt.Errorf("normalize decrypted MP4: %w", err)
+	}
 	info, err := os.Stat(path)
 	if err != nil {
 		return 0, err

@@ -65,7 +65,8 @@ type Stream struct {
 }
 
 // Select 选出一个可播放的表示形式。quality 为空时，先选最高分辨率，
-// 再选最高码率。"worst" 选最低的。其他值匹配分辨率标签（"720p"）、
+// 再选最高码率。需要针对硬解兼容性优先 AVC 时使用 SelectCompatible。
+// "worst" 选最低的。其他值匹配分辨率标签（"720p"）、
 // 画质标签（"normal"）或编码。没有 URL 的流永远不会被选中。
 func (p *Playback) Select(quality string) (Stream, error) {
 	if p == nil {
@@ -100,6 +101,43 @@ func (p *Playback) Select(quality string) (Stream, error) {
 		}
 	}
 	return Stream{}, fmt.Errorf("quality %q is not offered (available: %s)", quality, strings.Join(definitions(usable), " "))
+}
+
+// SelectCompatible prefers the best available H.264/AVC rendition for a default
+// playback choice. This avoids audio-only playback on devices whose hardware
+// decoder rejects some HEVC profile/level combinations. If no AVC stream exists,
+// it falls back to Select. Explicit quality requests are never overridden.
+func (p *Playback) SelectCompatible(quality string) (Stream, error) {
+	want := strings.ToLower(strings.TrimSpace(quality))
+	if want != "" && want != "best" {
+		return p.Select(quality)
+	}
+	if p == nil {
+		return Stream{}, fmt.Errorf("playback model is missing")
+	}
+	var compatible []Stream
+	for _, stream := range p.Streams {
+		if strings.TrimSpace(stream.URL) != "" && isAVC(stream.Codec) {
+			compatible = append(compatible, stream)
+		}
+	}
+	if len(compatible) == 0 {
+		return p.Select(quality)
+	}
+	sort.SliceStable(compatible, func(i, j int) bool {
+		hi, hj := heightRank(compatible[i]), heightRank(compatible[j])
+		if hi != hj {
+			return hi < hj
+		}
+		return compatible[i].Bitrate < compatible[j].Bitrate
+	})
+	return compatible[len(compatible)-1], nil
+}
+
+func isAVC(codec string) bool {
+	codec = strings.ToLower(strings.TrimSpace(codec))
+	codec = strings.NewReplacer(".", "", "-", "", "_", "", " ", "").Replace(codec)
+	return strings.Contains(codec, "h264") || strings.Contains(codec, "avc")
 }
 
 // heightRank 给表示形式排序。显式的高度优先；

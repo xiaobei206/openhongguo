@@ -59,66 +59,91 @@ func (c *Client) ResolvePlayback(ctx context.Context, episodeID string, opts Pla
 			return nil, err
 		}
 
-		// Core 1.1.7 prefers the single-episode endpoint. A non-empty response
-		// without a usable model also advances to the next route, not just an
-		// HTTP 200 with zero bytes.
-		playback, err := c.resolvePlaybackV5Model(ctx, p, protocol.PathPlaybackSingle, singleBody, episodeID)
-		if err != nil {
-			if !playbackCanFallback(err) {
-				return nil, err
-			}
-			if c.logger != nil {
-				c.logger.Printf("playback fallback from=single to=multi reason=%s", playbackFallbackReason(err))
-			}
-			playback, err = c.resolvePlaybackV5Model(ctx, p, protocol.PathPlaybackV5, multiBody, episodeID)
-			if err != nil {
-				if !playbackCanFallback(err) {
-					return nil, err
-				}
-				multiErr := err
-				tabRaw, tabErr := c.resolveVideoTab(ctx, p, episodeID)
-				if tabErr == nil && len(tabRaw) > 0 {
-					playback, tabErr = protocol.ParsePlayback(tabRaw, episodeID)
-					if tabErr != nil {
-						tabErr = &playbackModelError{cause: tabErr}
-					} else if playback.Protected {
-						return playback, ErrDRMProtected
-					} else {
-						return playback, nil
+		// Match the current Core route order: the single-episode video_tab
+		// endpoint first, then the native POST route, mixed route and legacy
+		// endpoint. Keep the verified V5 signer unchanged.
+		var multiErr error
+		routes := []struct {
+			name    string
+			resolve func() (*model.Playback, error)
+		}{
+			{
+				name: "video_tab",
+				resolve: func() (*model.Playback, error) {
+					raw, routeErr := c.resolveVideoTab(ctx, p, episodeID)
+					if routeErr != nil {
+						return nil, routeErr
 					}
-				}
-				if ctxErr := ctx.Err(); ctxErr != nil {
-					return nil, ctxErr
-				}
-				if tabErr != nil && !playbackCanFallback(tabErr) {
-					return nil, tabErr
-				}
-				legacyBody, bodyErr := protocol.PlaybackBody(episodeID)
-				if bodyErr != nil {
-					return nil, bodyErr
-				}
-				ticket := c.clock().UnixMilli()
-				query, headers := sign.SignPlaybackPOST(protocol.PathPlayback, protocol.DeviceQueryPairs(c.identity(p)), ticket, p.DeviceID, protocol.VersionName, legacyBody, nil)
-				raw, _, legacyErr := c.doRaw(ctx, "POST", c.apiOrigin+protocol.PathPlayback+"?"+query, anonymousHeaders(c, p, ticket, headers), legacyBody)
-				if ctxErr := ctx.Err(); ctxErr != nil {
-					return nil, ctxErr
-				}
-				if legacyErr != nil {
-					if playbackRouteUnavailable(legacyErr) {
-						return nil, multiErr
+					result, parseErr := protocol.ParsePlayback(raw, episodeID)
+					if parseErr != nil {
+						return nil, &playbackModelError{cause: parseErr}
 					}
-					return nil, legacyErr
+					return result, nil
+				},
+			},
+			{
+				name: "single",
+				resolve: func() (*model.Playback, error) {
+					return c.resolvePlaybackV5Model(ctx, p, protocol.PathPlaybackSingle, singleBody, episodeID)
+				},
+			},
+			{
+				name: "multi",
+				resolve: func() (*model.Playback, error) {
+					result, routeErr := c.resolvePlaybackV5Model(ctx, p, protocol.PathPlaybackV5, multiBody, episodeID)
+					multiErr = routeErr
+					return result, routeErr
+				},
+			},
+			{
+				name: "legacy",
+				resolve: func() (*model.Playback, error) {
+					legacyBody, bodyErr := protocol.PlaybackBody(episodeID)
+					if bodyErr != nil {
+						return nil, bodyErr
+					}
+					ticket := c.clock().UnixMilli()
+					query, headers := sign.SignPlaybackPOST(protocol.PathPlayback, protocol.DeviceQueryPairs(c.identity(p)), ticket, p.DeviceID, protocol.VersionName, legacyBody, nil)
+					raw, _, legacyErr := c.doRaw(ctx, "POST", c.apiOrigin+protocol.PathPlayback+"?"+query, anonymousHeaders(c, p, ticket, headers), legacyBody)
+					if legacyErr != nil {
+						if playbackRouteUnavailable(legacyErr) && multiErr != nil {
+							return nil, multiErr
+						}
+						return nil, legacyErr
+					}
+					result, parseErr := protocol.ParsePlayback(raw, episodeID)
+					if parseErr != nil {
+						return nil, &playbackModelError{cause: parseErr}
+					}
+					return result, nil
+				},
+			},
+		}
+
+		var lastErr error
+		for i, route := range routes {
+			playback, routeErr := route.resolve()
+			if routeErr == nil {
+				if playback.Protected {
+					return playback, ErrDRMProtected
 				}
-				playback, err = protocol.ParsePlayback(raw, episodeID)
-				if err != nil {
-					return nil, err
-				}
+				return playback, nil
+			}
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return nil, ctxErr
+			}
+			if !playbackCanFallback(routeErr) {
+				return nil, routeErr
+			}
+			lastErr = routeErr
+			if c.logger != nil && i+1 < len(routes) {
+				c.logger.Printf("playback fallback from=%s to=%s reason=%s", route.name, routes[i+1].name, playbackFallbackReason(routeErr))
 			}
 		}
-		if playback.Protected {
-			return playback, ErrDRMProtected
+		if lastErr == nil {
+			lastErr = ErrAnonymousLimited
 		}
-		return playback, nil
+		return nil, lastErr
 	})
 }
 
@@ -241,14 +266,14 @@ func (c *Client) resolveVideoTab(ctx context.Context, p *DeviceProfile, episodeI
 		delete(signed, "Content-Type")
 		delete(signed, "Content-Encoding")
 		headers := map[string]string{
-			"User-Agent": protocol.VideoTabUserAgent,
+			"User-Agent": protocol.PlaybackUserAgent(c.deviceOf(p)),
 			"Accept":     "application/json; charset=utf-8",
 		}
 		for name, value := range signed {
 			headers[name] = value
 		}
 		if c.logger != nil {
-			c.logger.Printf("playback fallback video_tab attempt=%d/%d host=%s signer=v5 profile=7.4.5.32 body=none signing_digest=md5(empty)",
+			c.logger.Printf("playback video_tab attempt=%d/%d host=%s signer=v5 profile=shared-device body=none signing_digest=md5(empty)",
 				index+1, len(origins), origin)
 		}
 		raw, _, err := c.doRaw(ctx, "GET", origin+protocol.PathVideoTab+"?"+query, headers, nil)

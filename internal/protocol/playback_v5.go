@@ -16,12 +16,11 @@ const (
 	// PathPlaybackV5 is the compatibility multi-model route. dr_scene is in the
 	// signed request body, not a path segment.
 	PathPlaybackV5      = "/novel/player/multi_video_model/v1/"
-	PathVideoTab        = "/reading/bookapi/video_tab/multi_video_model/v1/"
-	VideoTabUserAgent   = "com.phoenix.read/74532 (Linux; U; Android 12; zh_CN_#Hans; PGT-AN10; Build/V417IR;tt-ok/3.12.13.20)"
-	VideoTabVersionCode = 74532
-	VideoTabVersionName = "7.4.5.32"
+	PathVideoTab        = "/reading/bookapi/video_tab/video_model/v1/"
 	PlaybackVersionCode = 74332
 	PlaybackVersionName = "7.4.3.32"
+	VideoTabVersionCode = PlaybackVersionCode
+	VideoTabVersionName = PlaybackVersionName
 )
 
 // PlaybackUserAgent matches the native Android player's tt-ok User-Agent.
@@ -84,37 +83,44 @@ func PlaybackV5Pairs(id SearchIdentity) [][2]string {
 // player endpoint answers with an empty model. Device fields come from the
 // same persisted anonymous profile as the primary playback request.
 func VideoTabPairs(episodeID string, id SearchIdentity) [][2]string {
-	// Keep the dedicated 7.4.5.32 video_tab profile. Parameter ordering follows
-	// the newer mobile client; registered anonymous IDs remain from one profile.
-	version := strconv.Itoa(VideoTabVersionCode)
+	// Use the same persisted device profile as the POST playback routes. Reusing
+	// registered IDs with a hard-coded second handset profile can desynchronize
+	// the signature, User-Agent and query metadata.
+	d := id.Device.OrDefault()
+	kind, pad := "phone", "0"
+	if d.Pad {
+		kind, pad = "pad", "1"
+	}
+	version := strconv.Itoa(PlaybackVersionCode)
 	pairs := [][2]string{
-		{"device_platform", "android"},
+		{"device_platform", DevicePlatform},
 		{"os", "android"},
 		{"ssmix", "a"},
+		{"_rticket", ""},
 		{"cdid", id.CDID},
-		{"channel", "vivo_8662_64"},
+		{"channel", d.Channel},
 		{"aid", AID},
 		{"app_name", AppName},
 		{"version_code", version},
-		{"version_name", VideoTabVersionName},
+		{"version_name", PlaybackVersionName},
 		{"manifest_version_code", version},
 		{"update_version_code", version},
-		{"resolution", "1920*1080"},
-		{"dpi", "280"},
-		{"device_type", "PGT-AN10"},
-		{"device_brand", "HONOR"},
+		{"resolution", d.Resolution},
+		{"dpi", strconv.Itoa(d.DPI)},
+		{"device_type", d.Model},
+		{"device_brand", d.Brand},
 		{"language", "zh"},
-		{"os_api", "31"},
-		{"os_version", "12"},
+		{"os_api", strconv.Itoa(d.OSAPI)},
+		{"os_version", d.OSVersion},
 		{"ac", "wifi"},
 		{"host_abi", "arm64-v8a"},
-		{"dragon_device_type", "phone"},
+		{"dragon_device_type", kind},
 		{"pv_player", version},
 		{"compliance_status", "0"},
 		{"need_personal_recommend", "1"},
 		{"player_so_load", "1"},
-		{"is_android_pad_screen", "0"},
-		{"rom_version", "V417IR+release-keys"},
+		{"is_android_pad_screen", pad},
+		{"rom_version", d.PlaybackROMVersion()},
 		{"iid", id.InstallID},
 		{"device_id", id.DeviceID},
 	}

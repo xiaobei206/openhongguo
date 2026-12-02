@@ -25,15 +25,15 @@ func TestVideoTabPairsUseIdentityDevice(t *testing.T) {
 		got[pair[0]] = pair[1]
 	}
 	for key, want := range map[string]string{
-		"channel":               "vivo_8662_64",
-		"device_type":           "PGT-AN10",
-		"os_version":            "12",
-		"version_code":          "74532",
-		"version_name":          "7.4.5.32",
-		"manifest_version_code": "74532",
-		"device_brand":          "HONOR",
-		"rom_version":           "V417IR+release-keys",
-		"pv_player":             "74532",
+		"channel":               device.Channel,
+		"device_type":           device.Model,
+		"os_version":            device.OSVersion,
+		"version_code":          "74332",
+		"version_name":          "7.4.3.32",
+		"manifest_version_code": "74332",
+		"device_brand":          device.Brand,
+		"rom_version":           device.PlaybackROMVersion(),
+		"pv_player":             "74332",
 		"klink_egdi":            "server-egdi-value",
 	} {
 		if got[key] != want {
