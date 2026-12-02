@@ -149,6 +149,37 @@ func TestAnonymousReadsExposeIDsAndTitles(t *testing.T) {
 	if playback == nil || !playback.Protected || len(playback.Streams) != 1 {
 		t.Fatalf("playback = %+v", playback)
 	}
+	// The mobile API resolves playback by episode ID only. The SDK must carry
+	// content_type forward from the series detail fetched above.
+	var sawNativeBody bool
+	for _, request := range seen {
+		if request.Path != protocol.PathPlaybackSingle {
+			continue
+		}
+		reader, err := gzip.NewReader(strings.NewReader(request.Body))
+		if err != nil {
+			t.Fatalf("playback request body is not gzip: %v", err)
+		}
+		decoded, err := io.ReadAll(reader)
+		_ = reader.Close()
+		if err != nil {
+			t.Fatalf("read playback request body: %v", err)
+		}
+		var body struct {
+			ContentType int            `json:"content_type"`
+			BizParam    map[string]any `json:"biz_param"`
+		}
+		if err := json.Unmarshal(decoded, &body); err != nil {
+			t.Fatalf("decode playback request body: %v", err)
+		}
+		if body.ContentType != int(model.ContentShortSeries) || body.BizParam["source"] != float64(4) {
+			t.Fatalf("playback request did not preserve episode metadata: %#v", body)
+		}
+		sawNativeBody = true
+	}
+	if !sawNativeBody {
+		t.Fatal("single-episode native playback request was not captured")
+	}
 	if errors.Is(err, sdk.ErrAuthenticationRequired) {
 		t.Fatal("DRM was reported as authentication")
 	}
