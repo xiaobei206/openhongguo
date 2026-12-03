@@ -60,9 +60,29 @@ func (c *Client) ResolvePlayback(ctx context.Context, episodeID string, opts Pla
 			return nil, err
 		}
 
-		// Core 1.1.7 prefers the single-episode endpoint. A non-empty response
-		// without a usable model also advances to the next route, not just an
-		// HTTP 200 with zero bytes.
+		// Green Core 1.1.8 promotes the bodyless V5 video_tab route to the
+		// first attempt. Keep this endpoint-specific ordering while preserving
+		// the existing single, multi-model and legacy fallbacks.
+		tabRaw, tabErr := c.resolveVideoTab(ctx, p, episodeID)
+		if tabErr == nil && len(tabRaw) > 0 {
+			playback, tabErr = c.parsePlaybackWithFallback(ctx, p, tabRaw, episodeID)
+			if tabErr == nil {
+				if playback.Protected {
+					return playback, ErrDRMProtected
+				}
+				return playback, nil
+			}
+		}
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return nil, ctxErr
+		}
+		if tabErr != nil && !playbackCanFallback(tabErr) {
+			return nil, tabErr
+		}
+		if c.logger != nil {
+			c.logger.Printf("playback fallback from=videotab to=single reason=%s", playbackFallbackReason(tabErr))
+		}
+
 		playback, err := c.resolvePlaybackV5Model(ctx, p, protocol.PathPlaybackSingle, singleBody, episodeID)
 		if err != nil {
 			if !playbackCanFallback(err) {
@@ -77,22 +97,6 @@ func (c *Client) ResolvePlayback(ctx context.Context, episodeID string, opts Pla
 					return nil, err
 				}
 				multiErr := err
-				tabRaw, tabErr := c.resolveVideoTab(ctx, p, episodeID)
-				if tabErr == nil && len(tabRaw) > 0 {
-					playback, tabErr = c.parsePlaybackWithFallback(ctx, p, tabRaw, episodeID)
-					if tabErr == nil {
-						if playback.Protected {
-							return playback, ErrDRMProtected
-						}
-						return playback, nil
-					}
-				}
-				if ctxErr := ctx.Err(); ctxErr != nil {
-					return nil, ctxErr
-				}
-				if tabErr != nil && !playbackCanFallback(tabErr) {
-					return nil, tabErr
-				}
 				legacyBody, bodyErr := protocol.PlaybackBody(episodeID)
 				if bodyErr != nil {
 					return nil, bodyErr
@@ -115,6 +119,7 @@ func (c *Client) ResolvePlayback(ctx context.Context, episodeID string, opts Pla
 				}
 			}
 		}
+
 		if playback.Protected {
 			return playback, ErrDRMProtected
 		}
