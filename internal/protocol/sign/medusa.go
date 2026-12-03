@@ -109,6 +109,17 @@ func deviceProto(deviceID string) []byte {
 }
 
 func assembleMedusa(rawURL string, body []byte, hasBody bool, khronos uint32, deviceID, versionName string, entropy Entropy) string {
+	return assembleMedusaWithFlags(rawURL, body, hasBody, khronos, deviceID, versionName, entropy, [8]byte{0x40, 0x01})
+}
+
+// assembleMedusaV3 uses the zeroed device-risk marker used by the current
+// mobile sign_v3 request family. The older generic signer keeps its historical
+// marker until an endpoint-specific migration is justified.
+func assembleMedusaV3(rawURL string, body []byte, hasBody bool, khronos uint32, deviceID, versionName string, entropy Entropy) string {
+	return assembleMedusaWithFlags(rawURL, body, hasBody, khronos, deviceID, versionName, entropy, [8]byte{})
+}
+
+func assembleMedusaWithFlags(rawURL string, body []byte, hasBody bool, khronos uint32, deviceID, versionName string, entropy Entropy, riskFlags [8]byte) string {
 	bodyMD5 := [16]byte{}
 	if hasBody {
 		bodyMD5 = md5Raw(body)
@@ -142,7 +153,7 @@ func assembleMedusa(rawURL string, body []byte, hasBody bool, khronos uint32, de
 	queryHash := sm3Sum(qh)
 
 	fixed1, _ := hex.DecodeString("f7e85ffad7d7dc3bd62ac87057cf6118")
-	fixed2, _ := hex.DecodeString("4001000000000000")
+	fixed2 := riskFlags[:]
 	message := protoBytes(1, fixed1)
 	message = append(message, protoSInt(2, 3)...)
 	message = append(message, protoSInt(3, int64(entropy.MessageRandom))...)
