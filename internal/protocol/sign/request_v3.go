@@ -34,7 +34,7 @@ func SignV3GET(baseURL string, pairs [][2]string, nowMillis int64, deviceID, ver
 		merged := append([][2]string(nil), pairs...)
 		setV3Param(&merged, "ts", strconv.FormatUint(uint64(ts), 10))
 		setV3Param(&merged, "_rticket", strconv.FormatInt(ticket, 10))
-		query = encodeQuery(merged)
+		query = encodeV3Query(merged)
 
 		queryHash := sm3Sum([]byte(query))
 		if branchOf(queryHash[:], make([]byte, 16), le32(ts)) == 0 {
@@ -74,6 +74,30 @@ func SignV3GET(baseURL string, pairs [][2]string, nowMillis int64, deviceID, ver
 		return "", nil, fmt.Errorf("sign_v3 generated invalid x-argus: %w", err)
 	}
 	return query, headers, nil
+}
+
+
+func encodeV3Query(pairs [][2]string) string {
+	parts := make([]string, len(pairs))
+	for i, pair := range pairs {
+		parts[i] = encodeV3Component(pair[0]) + "=" + encodeV3Component(pair[1])
+	}
+	return strings.Join(parts, "&")
+}
+
+// encodeV3Component follows lvguo-core's mobile sign_v3 encoder: only
+// alphanumeric, underscore, dot, hyphen, tilde and asterisk remain literal.
+func encodeV3Component(value string) string {
+	const safe = "_.-~*"
+	var b strings.Builder
+	for _, c := range []byte(value) {
+		if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || strings.ContainsRune(safe, rune(c)) {
+			b.WriteByte(c)
+			continue
+		}
+		fmt.Fprintf(&b, "%%%02X", c)
+	}
+	return b.String()
 }
 
 func setV3Param(pairs *[][2]string, key, value string) {

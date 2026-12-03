@@ -90,3 +90,15 @@ func TestSignV3GETDoesNotChangeLegacySignGET(t *testing.T) {
 		t.Fatal("V3 signature unexpectedly reused the legacy placeholder")
 	}
 }
+
+func TestEncodeV3QueryMatchesMobileEncoderEscaping(t *testing.T) {
+	pairs := [][2]string{
+		{"q", "A! B('c')~*_"},
+		{"value", "中文/100%"},
+	}
+	got := encodeV3Query(pairs)
+	want := "q=A%21%20B%28%27c%27%29~*_&value=%E4%B8%AD%E6%96%87%2F100%25"
+	if got != want {
+		t.Fatalf("encodeV3Query() = %q, want %q", got, want)
+	}
+}
