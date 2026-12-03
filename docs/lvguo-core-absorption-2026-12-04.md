@@ -126,10 +126,10 @@
 |---|---|---|---|---|
 | SIGN-01 | 播放 V5 的真实 Argus/Ladon | 已实现 | 已具备基础实现 | 与绿果 1.1.10 逐字段对照并做向量/线上验证 |
 | SIGN-02 | V5 Gorgon / Medusa 风险标记 | V5 路径已经清零 | 部分对齐 | 对比全部输入字段及最终字节，不只比较 flags |
-| SIGN-03 | 通用 SignGET/SignPOST 对照 sign_v3 | 通用路径仍使用占位 Argus/Ladon | 重要待审计项 | 搜索所有调用点，按 endpoint 建矩阵；用脱敏 live contract 证据判定是否迁移 |
+| SIGN-03 | 通用 SignGET/SignPOST 对照 sign_v3 | 已新增独立 SignV3GET；目前仅 `/reading/bookapi/search/suggest/v1/` 使用 | 部分吸收，尚未线上验证 | 旧 `/v` 的书城/搜索路径与 Green `/v1/` 不同，不直接替换；逐 endpoint 验证后再扩展 |
 | SIGN-04 | Passport 与 sign_v3 的边界 | openhongguo 现有通用签名路径未按绿果拆出此分类 | 待审计 | 逐项对照账号/历史/收藏/预约接口；当前匿名产品不必然需要全部账号能力 |
 | DEVICE-01 | 设备画像统一 | openhongguo 使用自身匿名 Profile | 需要比较 | 审核 query、UA、Argus、Medusa、ROM 的一致性，不盲目替换默认机型 |
-| PLAY-01 | videotab / single / dynamic / legacy 路线 | 本轮尚未完成全量对照 | 待审计 | 画出当前与上游路线矩阵，再决定改动 |
+| PLAY-01 | videotab / single / dynamic / legacy 路线 | Open 当前顺序 `single → multi → videotab → legacy`；Green 1.1.8 起默认 `videotab → single → dynamic → legacy` | 待审计，未盲目改顺序 | 对齐每条路线的 path/body/identity/签名、VideoTab 空 body 哈希和 Host 后再决定 |
 | DETAIL-01 | 单集和批量详情 V5 | 已于 2026-12-04 切换 V5 | 已实现代码变更，待实测 | 确认线上详情响应和备用 Host 行为 |
 
 ## 7. 后续 openhongguo 开发顺序
@@ -181,3 +181,70 @@
 ---
 
 **本记录的状态：** 已完成首轮重点提交审阅与局部源码对照；SIGN-03、DEVICE-01、PLAY-01 和 V5 全字段核验仍未完成。未来 Core 迁移尚未开始。
+
+
+## 10. 2026-12-04 增量复核与实际吸收
+
+本节在后续源码对照后补充，修正首轮中“按功能名称映射”的过宽判断。**签名迁移必须同时匹配 endpoint path/version 和上游实际调用方式；只因为语义相似或使用同一个 path family，不足以证明签名方案相同。**
+
+### 10.1 sign_v3：仅迁移证据最直接的 Suggest V1
+
+已在 openhongguo 新增独立 `internal/protocol/sign/request_v3.go`：
+
+- 使用 `ts`、`_rticket` 选择 branch 0；
+- 生成真实 X-Argus / X-Ladon；
+- Gorgon flags 为 `00 00`；
+- Medusa 使用零风险标记；
+- X-Gorgon 与 X-Helios 共享同一请求随机值；
+- Argus/Ladon nonce 采用奇数值；
+- 完整保留 V3 请求头集合，GET 不添加 body-only Content-Type / X-SS-STUB。
+
+同时将 Medusa 的标记选择抽为独立 helper，旧 `SignGET/SignPOST` 的旧标记行为不被全局改变。
+
+**当前唯一迁移到 SignV3GET 的公开 SDK endpoint：**
+
+- `GET /reading/bookapi/search/suggest/v1/`（`sdk.Suggest`）。该 endpoint path/version 与 Green 1.1.10 `core/src/upstream/content.rs` 中 `/reading/bookapi/search/suggest/v1/` 的 `Account::signed` 调用一致。
+
+**明确没有迁移的 endpoint：**
+
+- Open `PathDiscover`：`/reading/bookapi/bookmall/tab/v`；Green 对应 feed `sign_v3` 调用使用 `/reading/bookapi/bookmall/tab/v1/`。
+- Open `PathCellChange`：`/reading/bookapi/bookmall/cell/change/v`；Green 对应 feed `sign_v3` 调用使用 `/reading/bookapi/bookmall/cell/change/v1/`。
+- Open `PathSearch`：`/reading/bookapi/search/tab/v`；Green 对应 `sign_v3` 使用 `/reading/bookapi/search/tab/v1/`。
+- 不因路径名称包含 `cell/change` 就把所有请求改成 sign_v3。Green 当前短剧榜 `rank` 经 `call_dynamic_api` 使用配置的 `sign: "v5"`，与 feed 的 sign_v3 `cell/change` 调用不同。
+
+因此，发现、翻页、搜索旧 `/v` 路径暂时保留原签名；需要后续获取这些版本的独立证据，不能把 v1 路径的结论直接外推到旧 v endpoint。
+
+### 10.2 ShortRank：按 Green rank 配置迁移到 Mobile V5
+
+Green 当前 `default_api_configs()["rank"]` 将 `/reading/bookapi/bookmall/cell/change/v1/` 配置为 `sign: "v5"`。其短剧榜 page 调用使用 `tab_type=26` 和对应分页参数。
+
+Open 的 `ShortRank` 使用同一个 `/reading/bookapi/bookmall/cell/change/v1/` endpoint 和 `tab_type=26`。据此新增 `PlaybackShortRankPairs`，保留 Open 已有短剧榜业务字段、游标和 filter_ids，但将设备 query 改用完整 V5 playback profile，并使用既有 `PlaybackV5Signer` 签名 GET。
+
+这次迁移**没有**改动：
+- 经典榜单 `RankRows`（其 query 使用 `tab_type=11`，不是 Green 当前 rank page 的同一请求形态）；
+- 书城榜单分类 `RankGroups`（仍调用旧 `/bookmall/tab/v`）；
+- ShortFilter POST（不同 endpoint / 请求体，需要单独映射）。
+
+新测试检查 V5 profile（包括 ROM version）、Argus/Ladon、Gorgon 零标记、Medusa/Helios，以及 bodyless GET 不携带 Content-Type、X-SS-STUB 和 Content-Encoding。代码及 CI 状态按当前提交实时核验，未完成的移动平台 job 不得标成全绿。
+
+### 10.3 V5 与 VideoTab 路由的待验证差异
+
+- Green 当前播放路线顺序：`videotab → single → dynamic → legacy`；Open 当前顺序：`single → multi → videotab → legacy`。Green 在 1.1.8 将 videotab 提升为首选，但 Open 各路线的请求体、接口 path 和播放身份并不完全相同，尚未调整默认优先级。
+- Green `play_video_tab` 调用 `sign_mobile_v5(..., body=None)`，即签名 body hash 为 16 字节零值；Open `resolveVideoTab` 为签名传入空字节切片，得到 MD5(empty)，实际 HTTP 仍然不发送 body。两者的 body hash / Gorgon 输入有差异。Open 源码注释称这是刻意区分，故在获得 live contract 证据前不改变。
+- Open `PathPlaybackSingle` 当前默认 `device_level=3`，Green 默认 single route 配置为 1；Green single route 的 payload 与 Open 的 `PlaybackSingleBodyFor` 也存在字段差异。不能只抄 Green 的路由顺序而不一并审查 body 和身份生命周期。
+- Open V5 与 Green Mobile V5 共用相同的主要 V5 magic/key、process nonce 形态、零风险 flags 和 profile 驱动的设备子消息；仍需继续对照随机数消费顺序、请求 UA、完整 query 顺序及 bodyless GET 行为。
+
+### 10.4 本次代码落点和验证状态
+
+当前相关实现文件：
+
+- `internal/protocol/sign/request_v3.go` / `request_v3_test.go`
+- `internal/protocol/sign/medusa.go`（保留旧 Medusa，同时提供 V3 零标记路径）
+- `internal/protocol/playback_v5.go` / `playback_v5_test.go`（ShortRank V5 参数构造）
+- `sdk/catalog.go`（Suggest V3）
+- `sdk/rank.go`（ShortRank V5）
+- `sdk/catalog_test.go`（V3 Suggest 与 V5 ShortRank wire assertions）
+
+本节对应代码工作从 commit `038a823b529a2a5a953a54906a6864b146367173` 开始，经 endpoint mapping 收窄和 V5 rank 适配，当前 main 的最终代码 SHA 需以 GitHub 最新 HEAD 为准。上游依据仍为本文件前述 Green 1.1.7–1.1.10 的固定 commit。
+
+**剩余工作：** 检查当前 HEAD 的 GitHub Actions 全部平台任务；随后补足 PLAY-01 路线矩阵、V5 全字段差异表，以及其他 SignGET/SignPOST endpoint 的逐项映射。Suggest V3 和 ShortRank V5 的本地自动化测试通过不能代替红果线上接受验证。
