@@ -44,7 +44,7 @@ func (s *PlaybackV5Signer) Sign(pairs [][2]string, nowMillis int64, body []byte,
 	}
 	for offset := int64(0); offset < 1024; offset++ {
 		withTicket[slot][1] = strconv.FormatInt(nowMillis+offset, 10)
-		query := encodeQuery(withTicket)
+		query := encodeMobileQuery(withTicket)
 		queryHash := sm3Sum([]byte(query))
 		iv := getIV(getIV(getIV(0x20230928, queryHash[:]), bodyMD5[:]), le32(ts))
 		if iv&15 != 12 {

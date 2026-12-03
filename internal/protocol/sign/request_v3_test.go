@@ -96,9 +96,9 @@ func TestEncodeV3QueryMatchesMobileEncoderEscaping(t *testing.T) {
 		{"q", "A! B('c')~*_"},
 		{"value", "中文/100%"},
 	}
-	got := encodeV3Query(pairs)
+	got := encodeMobileQuery(pairs)
 	want := "q=A%21%20B%28%27c%27%29~*_&value=%E4%B8%AD%E6%96%87%2F100%25"
 	if got != want {
-		t.Fatalf("encodeV3Query() = %q, want %q", got, want)
+		t.Fatalf("encodeMobileQuery() = %q, want %q", got, want)
 	}
 }

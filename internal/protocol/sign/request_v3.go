@@ -35,7 +35,7 @@ func SignV3GET(baseURL string, pairs [][2]string, nowMillis int64, deviceID, ver
 		merged := append([][2]string(nil), pairs...)
 		setV3Param(&merged, "ts", strconv.FormatUint(uint64(ts), 10))
 		setV3Param(&merged, "_rticket", strconv.FormatInt(ticket, 10))
-		query = encodeV3Query(merged)
+		query = encodeMobileQuery(merged)
 
 		queryHash := sm3Sum([]byte(query))
 		if branchOf(queryHash[:], make([]byte, 16), le32(ts)) == 0 {
@@ -77,17 +77,17 @@ func SignV3GET(baseURL string, pairs [][2]string, nowMillis int64, deviceID, ver
 	return query, headers, nil
 }
 
-func encodeV3Query(pairs [][2]string) string {
+func encodeMobileQuery(pairs [][2]string) string {
 	parts := make([]string, len(pairs))
 	for i, pair := range pairs {
-		parts[i] = encodeV3Component(pair[0]) + "=" + encodeV3Component(pair[1])
+		parts[i] = encodeMobileComponent(pair[0]) + "=" + encodeMobileComponent(pair[1])
 	}
 	return strings.Join(parts, "&")
 }
 
-// encodeV3Component follows lvguo-core's mobile sign_v3 encoder: only
+// encodeMobileComponent follows lvguo-core's mobile endpoint encoder: only
 // alphanumeric, underscore, dot, hyphen, tilde and asterisk remain literal.
-func encodeV3Component(value string) string {
+func encodeMobileComponent(value string) string {
 	const safe = "_.-~*"
 	var b strings.Builder
 	for _, c := range []byte(value) {

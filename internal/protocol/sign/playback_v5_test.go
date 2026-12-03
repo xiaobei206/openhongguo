@@ -136,3 +136,20 @@ func TestPlaybackV5UsesRealArgusAndLadonEnvelopes(t *testing.T) {
 		t.Fatal("V5 mobile Medusa envelope was dropped")
 	}
 }
+
+func TestPlaybackV5UsesMobileQueryEscaping(t *testing.T) {
+	s := NewPlaybackV5Signer(1_794_000_000_000)
+	query, _, err := s.Sign([][2]string{
+		{"device_id", "7100000000000001"},
+		{"version_name", "7.4.3.32"},
+		{"device_type", "A! B('c')~*_"},
+		{"os_version", "15"},
+		{"channel", "xiaomi_8662_64"},
+	}, 1_794_000_000_123, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(query, "device_type=A%21%20B%28%27c%27%29~*_") {
+		t.Fatalf("V5 query did not use mobile encoding: %s", query)
+	}
+}
