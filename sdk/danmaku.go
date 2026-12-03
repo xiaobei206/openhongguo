@@ -80,15 +80,8 @@ func (c *Client) ListDanmaku(ctx context.Context, seriesID, episodeID string, op
 			return nil, err
 		}
 		path := fmt.Sprintf(protocol.PathDanmaku, episodeID)
-		ticket := c.clock().UnixMilli()
-		rawQuery, signed, err := c.playbackSigner.Sign(protocol.PlaybackV5Pairs(c.identity(p)), ticket, body, nil)
-		if err != nil {
-			return nil, err
-		}
-		headers := anonymousHeaders(c, p, ticket, signed)
-		headers["User-Agent"] = protocol.PlaybackUserAgent(c.deviceOf(p))
-		headers["Accept"] = "application/json"
-		raw, _, err := c.doRaw(ctx, "POST", c.apiOrigin+path+"?"+rawQuery, headers, body)
+		raw, err := c.v5RequestWithBackup(ctx, p, "POST", path,
+			protocol.PlaybackV5Pairs(c.identity(p)), body)
 		if err != nil {
 			return nil, err
 		}

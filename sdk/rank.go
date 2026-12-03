@@ -286,15 +286,8 @@ func (c *Client) ShortRank(ctx context.Context, q ShortRankQuery) (*model.ShortR
 		if err != nil {
 			return nil, err
 		}
-		ticket := c.clock().UnixMilli()
-		rawQuery, headers, err := c.playbackSigner.Sign(protocol.PlaybackShortRankPairs(c.identity(p), content, board, cur), ticket, nil, nil)
-		if err != nil {
-			return nil, err
-		}
-		headers = anonymousHeaders(c, p, ticket, headers)
-		headers["User-Agent"] = protocol.PlaybackUserAgent(c.deviceOf(p))
-		headers["Accept"] = "application/json"
-		raw, _, err := c.doRaw(ctx, "GET", c.apiOrigin+protocol.PathRankCells+"?"+rawQuery, headers, nil)
+		raw, err := c.v5RequestWithBackup(ctx, p, "GET", protocol.PathRankCells,
+			protocol.PlaybackShortRankPairs(c.identity(p), content, board, cur), nil)
 		if err != nil {
 			return nil, err
 		}

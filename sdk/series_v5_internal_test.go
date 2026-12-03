@@ -210,3 +210,127 @@ func TestSeriesRequestFallsBackToLegacyOnlyAfterEmptyV5Responses(t *testing.T) {
 		t.Fatalf("legacy fallback request = %s?%s", lastURL.Host, lastURL.RawQuery)
 	}
 }
+
+
+func TestV5RequestWithBackupUsesPrimaryThenResignsForBackup(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		method string
+		path   string
+		pairs  func(*Client, *DeviceProfile) [][2]string
+		body   []byte
+	}{
+		{
+			name: "short rank GET",
+			method: "GET",
+			path: protocol.PathRankCells,
+			pairs: func(c *Client, p *DeviceProfile) [][2]string {
+				return protocol.PlaybackShortRankPairs(c.identity(p), "human", "", protocol.ShortCursor{})
+			},
+		},
+		{
+			name: "danmaku POST",
+			method: "POST",
+			path: "/novel/commentapi/comment/list/7100000000000201/v1/",
+			pairs: func(c *Client, p *DeviceProfile) [][2]string {
+				return protocol.PlaybackV5Pairs(c.identity(p))
+			},
+			body: []byte(`{"group_id":"7100000000000201","count":90}`),
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			transport := &seriesDetailTestTransport{}
+			transport.respond = func(req *Request) (*Response, error) {
+				u, err := url.Parse(req.URL)
+				if err != nil {
+					return nil, err
+				}
+				if u.Hostname() == "api5-normal-sinfonlinea.fqnovel.com" {
+					return &Response{StatusCode: 502, Headers: map[string]string{"Content-Type": "text/plain"}, Body: []byte("bad gateway")}, nil
+				}
+				if u.Hostname() == "api3-normal-sinfonlinea.fqnovel.com" {
+					return &Response{StatusCode: 200, Headers: map[string]string{"Content-Type": "application/json"}, Body: []byte(`{"code":0,"data":{}}`)}, nil
+				}
+				t.Fatalf("unexpected host %q", u.Hostname())
+				return nil, nil
+			}
+			client, profile := newSeriesDetailTestClient(t, transport, "")
+			raw, err := client.v5RequestWithBackup(context.Background(), profile, tc.method, tc.path, tc.pairs(client, profile), tc.body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Contains(raw, []byte(`"code":0`)) {
+				t.Fatalf("response = %s", raw)
+			}
+			if len(transport.requests) != 2 {
+				t.Fatalf("requests = %d, want primary + backup", len(transport.requests))
+			}
+			for i, wantHost := range []string{"api5-normal-sinfonlinea.fqnovel.com", "api3-normal-sinfonlinea.fqnovel.com"} {
+				req := transport.requests[i]
+				u, err := url.Parse(req.URL)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if u.Hostname() != wantHost || req.Method != tc.method || u.Path != tc.path {
+					t.Fatalf("attempt %d = %s %s, want %s %s", i+1, req.Method, req.URL, tc.method, wantHost+tc.path)
+				}
+				if req.Headers["User-Agent"] != protocol.PlaybackUserAgent(profile.Device.OrDefault()) ||
+					req.Headers["Accept"] != "application/json" {
+					t.Fatalf("attempt %d missing native V5 headers: %v", i+1, req.Headers)
+				}
+				for _, key := range []string{"x-khronos", "x-gorgon", "x-argus", "x-ladon", "x-helios", "x-medusa"} {
+					if req.Headers[key] == "" {
+						t.Errorf("attempt %d missing %s", i+1, key)
+					}
+				}
+				if !bytes.Equal(req.Body, tc.body) {
+					t.Fatalf("attempt %d body = %q, want %q", i+1, req.Body, tc.body)
+				}
+				if tc.body == nil && (req.Headers["Content-Type"] != "" || req.Headers["x-ss-stub"] != "") {
+					t.Fatalf("bodyless V5 GET has body headers: %v", req.Headers)
+				}
+				if tc.body != nil && (req.Headers["Content-Type"] != "application/json; charset=utf-8" || req.Headers["x-ss-stub"] == "") {
+					t.Fatalf("V5 POST is missing body headers: %v", req.Headers)
+				}
+			}
+		})
+	}
+}
+
+func TestV5RequestWithBackupKeepsCustomOriginIsolated(t *testing.T) {
+	transport := &seriesDetailTestTransport{
+		respond: func(req *Request) (*Response, error) {
+			return &Response{StatusCode: 200, Headers: map[string]string{"Content-Type": "application/json"}, Body: []byte(`{"code":0,"data":{}}`)}, nil
+		},
+	}
+	client, profile := newSeriesDetailTestClient(t, transport, "https://custom-api.example")
+	_, err := client.v5RequestWithBackup(context.Background(), profile, "GET", protocol.PathRankCells,
+		protocol.PlaybackShortRankPairs(client.identity(profile), "human", "", protocol.ShortCursor{}), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(transport.requests) != 1 {
+		t.Fatalf("custom API origin requests = %d, want 1", len(transport.requests))
+	}
+	u, _ := url.Parse(transport.requests[0].URL)
+	if u.Hostname() != "custom-api.example" {
+		t.Fatalf("custom API origin was not preserved: %s", transport.requests[0].URL)
+	}
+}
+
+func TestV5RequestWithBackupDoesNotRetryAuthenticationFailures(t *testing.T) {
+	transport := &seriesDetailTestTransport{
+		respond: func(req *Request) (*Response, error) {
+			return &Response{StatusCode: 401, Headers: map[string]string{"Content-Type": "application/json"}, Body: []byte(`{"code":401,"message":"unauthorized"}`)}, nil
+		},
+	}
+	client, profile := newSeriesDetailTestClient(t, transport, "")
+	_, err := client.v5RequestWithBackup(context.Background(), profile, "GET", protocol.PathRankCells,
+		protocol.PlaybackShortRankPairs(client.identity(profile), "human", "", protocol.ShortCursor{}), nil)
+	if !errors.Is(err, ErrAuthenticationRequired) {
+		t.Fatalf("error = %v, want authentication required", err)
+	}
+	if len(transport.requests) != 1 {
+		t.Fatalf("authentication failure made %d attempts, want 1", len(transport.requests))
+	}
+}
