@@ -191,9 +191,10 @@
 
 ### 10.1 sign_v3：仅迁移证据最直接的 Suggest V1
 
-已在 openhongguo 新增独立 `internal/protocol/sign/request_v3.go`：
+已在 openhongguo 新增独立 `internal/protocol/sign/request_v3.go`：（包含特殊字符编码回归）
 
 - 使用 `ts`、`_rticket` 选择 branch 0；
+- 使用与 Green `enc_component` 一致的 V3 专用 URL 编码器；`!`、单引号和括号等不复用旧通用 signer 的宽松 unreserved 集合。
 - 生成真实 X-Argus / X-Ladon；
 - Gorgon flags 为 `00 00`；
 - Medusa 使用零风险标记；
@@ -254,7 +255,7 @@ Open 的 `ShortRank` 使用同一个 `/reading/bookapi/bookmall/cell/change/v1/`
 - `sdk/catalog_test.go`（V3 Suggest、V5 ShortRank 和 VideoTab route-order wire assertions）
 - `sdk/media.go`（VideoTab 首选，single/multi/legacy 保留回退）
 
-本节对应代码工作从 commit `038a823b529a2a5a953a54906a6864b146367173` 开始，经 endpoint mapping 收窄、ShortRank V5 适配和 VideoTab 优先级调整，相关代码提交包括 `4925d6eb1388dffd30c33194f74e0eb64abf6f1d`、`dab0e95e6cf6a76c1e644f05b9b87aab5527eba3`、`7019d6df5bc45b9fda1aabf32abd9e6fc1d03121`。文档提交前的代码 HEAD 是 `7019d6df5bc45b9fda1aabf32abd9e6fc1d03121`；后续文档本身的 SHA 另计。上游依据仍为本文件前述 Green 1.1.7–1.1.10 的固定 commit。
+本节对应的代码吸收提交包括：V3 初版 `038a823b529a2a5a953a54906a6864b146367173`；ShortRank V5 `4925d6eb1388dffd30c33194f74e0eb64abf6f1d`；VideoTab 优先级及测试 `dab0e95e6cf6a76c1e644f05b9b87aab5527eba3`、`3722d0942425b600a4c6b7655a8637a0167f785d`、`7019d6df5bc45b9fda1aabf32abd9e6fc1d03121`、`8743ba05265c1221c3852c8340a0d91268f65e48`；Danmaku V5 `37a5a9cec8b8715085f9b5350d76ed64a039746a` 与导入清理 `f9c881c0aee1a86d0d2ee362b8e9d64e105803a7`；V3 query 编码对齐 `df90d063f29df1059a4bfab3fc62375efe4a191a`、`3058800f096382370004eded0f3cffb8569f8627`。**本节记录时的最新代码 SHA 为 `3058800f096382370004eded0f3cffb8569f8627`**；后续仅文档提交的 SHA 另计。上游依据仍为本文件前述 Green 1.1.7–1.1.10 的固定 commit.
 
 **剩余工作：** 检查最终 HEAD 的 GitHub Actions 全部平台任务；补足 PLAY-01 multi/dynamic 路线矩阵、V5 全字段差异表，以及其他 SignGET/SignPOST endpoint 的逐项映射。ShortRank 与 Danmaku 的本地自动化测试和 CI 不等于红果线上接受；用户最终人工测试前，不发布 v1.0.6。
 
