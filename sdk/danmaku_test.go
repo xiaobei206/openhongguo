@@ -2,10 +2,14 @@ package sdk_test
 
 import (
 	"context"
+	"crypto/md5"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -16,6 +20,9 @@ import (
 func TestListDanmakuPagesToTheEpisodeEnd(t *testing.T) {
 	var paths []string
 	var bodies []map[string]any
+	var headers []http.Header
+	var rawQueries []string
+	var rawBodies [][]byte
 	details := 0
 	// next is the window the fake service answers after the first page.
 	next := 30000
@@ -28,12 +35,16 @@ func TestListDanmakuPagesToTheEpisodeEnd(t *testing.T) {
 			details++
 			_, _ = w.Write(fixture(t, "series-response.json"))
 		case strings.HasPrefix(r.URL.Path, "/novel/commentapi/comment/list/"):
-			if r.Header.Get("x-ss-stub") == "" || r.URL.Query().Get("device_id") == "" {
-				t.Errorf("unsigned danmaku request: %v", r.Header)
-			}
 			paths = append(paths, r.URL.Path)
+			headers = append(headers, r.Header.Clone())
+			rawQueries = append(rawQueries, r.URL.RawQuery)
+			raw, err := io.ReadAll(r.Body)
+			if err != nil {
+				t.Error(err)
+			}
+			rawBodies = append(rawBodies, raw)
 			body := map[string]any{}
-			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			if err := json.Unmarshal(raw, &body); err != nil {
 				t.Error(err)
 			}
 			bodies = append(bodies, body)
@@ -55,6 +66,19 @@ func TestListDanmakuPagesToTheEpisodeEnd(t *testing.T) {
 	}
 	if paths[0] != "/novel/commentapi/comment/list/7100000000000201/v1/" {
 		t.Fatalf("path = %s", paths[0])
+	}
+	q, err := url.ParseQuery(rawQueries[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if q.Get("version_code") != "74332" || q.Get("version_name") != "7.4.3.32" ||
+		q.Get("device_id") == "" || q.Get("iid") == "" || q.Get("rom_version") == "" {
+		t.Fatalf("danmaku V5 profile missing: %v", q)
+	}
+	assertDanmakuV5Headers(t, headers[0], rawBodies[0])
+	if headers[0].Get("User-Agent") == "" || !strings.Contains(headers[0].Get("User-Agent"), "com.phoenix.read/74332 ") ||
+		headers[0].Get("Accept") != "application/json" {
+		t.Fatalf("danmaku V5 request headers = %v", headers[0])
 	}
 	param, _ := bodies[0]["business_param"].(map[string]any)
 	if bodies[0]["comment_type"] != float64(20) || bodies[0]["group_id"] != "7100000000000201" || bodies[0]["cursor"] != "" ||
@@ -175,5 +199,34 @@ func TestListDanmakuStartsFromAPlayPosition(t *testing.T) {
 		if _, err := client.ListDanmaku(ctx, "7100000000000101", "7100000000000201", opts); !errors.Is(err, sdk.ErrInvalidOptions) {
 			t.Fatalf("%+v: err = %v", opts, err)
 		}
+	}
+}
+
+func assertDanmakuV5Headers(t *testing.T, headers http.Header, body []byte) {
+	t.Helper()
+	argus, err := base64.StdEncoding.DecodeString(headers.Get("x-argus"))
+	if err != nil || len(argus) < 18 || argus[0] != 0xf2 || argus[1] != 0x81 || (len(argus)-2)%16 != 0 {
+		t.Fatalf("invalid danmaku V5 Argus: len=%d err=%v", len(argus), err)
+	}
+	ladon, err := base64.StdEncoding.DecodeString(headers.Get("x-ladon"))
+	if err != nil || len(ladon) < 20 {
+		t.Fatalf("invalid danmaku V5 Ladon: len=%d err=%v", len(ladon), err)
+	}
+	gorgon := headers.Get("x-gorgon")
+	if len(gorgon) != 52 || gorgon[:4] != "8404" || gorgon[8:12] != "0000" {
+		t.Fatalf("invalid danmaku V5 Gorgon: %q", gorgon)
+	}
+	if headers.Get("x-medusa") == "" || headers.Get("x-helios") == "" || headers.Get("x-khronos") == "" {
+		t.Fatal("danmaku V5 security headers missing")
+	}
+	if headers.Get("Content-Type") != "application/json; charset=utf-8" {
+		t.Fatalf("danmaku Content-Type = %q", headers.Get("Content-Type"))
+	}
+	md := md5.Sum(body)
+	if got, want := headers.Get("x-ss-stub"), strings.ToUpper(hex.EncodeToString(md[:])); got != want {
+		t.Fatalf("danmaku x-ss-stub = %q, want %q", got, want)
+	}
+	if headers.Get("Content-Encoding") != "" {
+		t.Fatal("danmaku JSON body was unexpectedly compressed")
 	}
 }

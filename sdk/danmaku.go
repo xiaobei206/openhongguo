@@ -82,8 +82,14 @@ func (c *Client) ListDanmaku(ctx context.Context, seriesID, episodeID string, op
 		}
 		path := fmt.Sprintf(protocol.PathDanmaku, episodeID)
 		ticket := c.clock().UnixMilli()
-		rawQuery, headers := sign.SignPOST(path, protocol.DeviceQueryPairs(c.identity(p)), ticket, p.DeviceID, protocol.VersionName, body, nil)
-		raw, _, err := c.doRaw(ctx, "POST", c.apiOrigin+path+"?"+rawQuery, anonymousHeaders(c, p, ticket, headers), body)
+		rawQuery, signed, err := c.playbackSigner.Sign(protocol.PlaybackV5Pairs(c.identity(p)), ticket, body, nil)
+		if err != nil {
+			return nil, err
+		}
+		headers := anonymousHeaders(c, p, ticket, signed)
+		headers["User-Agent"] = protocol.PlaybackUserAgent(c.deviceOf(p))
+		headers["Accept"] = "application/json"
+		raw, _, err := c.doRaw(ctx, "POST", c.apiOrigin+path+"?"+rawQuery, headers, body)
 		if err != nil {
 			return nil, err
 		}
