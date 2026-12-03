@@ -31,6 +31,7 @@ type devicePerRequest struct {
 	rejectPlaybackFor int
 	rejectSearchCode  bool
 	searchErr         bool
+	registerFail      bool
 }
 
 func (s *devicePerRequest) handler(t *testing.T) http.Handler {
@@ -46,6 +47,10 @@ func (s *devicePerRequest) handler(t *testing.T) http.Handler {
 		switch r.URL.Path {
 		case protocol.PathRegister:
 			s.registers++
+			if s.registerFail {
+				http.Error(w, "registration unavailable", http.StatusServiceUnavailable)
+				return
+			}
 			w.Header().Add("Set-Cookie", "ttreq=fixture-ticket; Path=/")
 			_, _ = w.Write(reg)
 		case protocol.PathPlayback:
@@ -224,6 +229,43 @@ func TestRejectedDeviceIsReplacedOnAnyRead(t *testing.T) {
 	}
 	if s.registers != 2 {
 		t.Fatalf("registers = %d", s.registers)
+	}
+}
+
+func TestManualResetRestoresPreviousProfileWhenRegistrationFails(t *testing.T) {
+	s := &devicePerRequest{}
+	srv := httptest.NewServer(s.handler(t))
+	t.Cleanup(srv.Close)
+	store := memstore.New()
+	client, err := sdk.NewClient(sdk.Options{
+		Transport: httptransport.New(), ProfileStore: store,
+		APIOrigin: srv.URL, RegisterOrigin: srv.URL, ActivationOrigin: srv.URL, DistributionOrigin: srv.URL,
+		DeviceResets: sdk.Int(0),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.Search(context.Background(), "短剧", sdk.SearchOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	before, err := store.Load(context.Background())
+	if err != nil || before == nil || before.DeviceID == "" {
+		t.Fatalf("initial profile = %#v, err = %v", before, err)
+	}
+
+	s.mu.Lock()
+	s.registerFail = true
+	s.mu.Unlock()
+	if err := client.ResetDevice(context.Background()); err == nil {
+		t.Fatal("ResetDevice succeeded despite registration failure")
+	}
+	after, err := store.Load(context.Background())
+	if err != nil || after == nil {
+		t.Fatalf("previous profile was not restored: profile=%#v err=%v", after, err)
+	}
+	if after.DeviceID != before.DeviceID || after.InstallID != before.InstallID {
+		t.Fatalf("profile changed after failed reset: before=(%s,%s) after=(%s,%s)",
+			before.DeviceID, before.InstallID, after.DeviceID, after.InstallID)
 	}
 }
 
