@@ -447,6 +447,11 @@ func (c *Client) ensureSearchGuest(ctx context.Context) (*DeviceProfile, error) 
 func (c *Client) loadOrRegister(ctx context.Context, needTicket bool) (*DeviceProfile, error) {
 	c.guestMu.Lock()
 	defer c.guestMu.Unlock()
+	return c.loadOrRegisterLocked(ctx, needTicket)
+}
+
+// loadOrRegisterLocked must only be called while guestMu is held.
+func (c *Client) loadOrRegisterLocked(ctx context.Context, needTicket bool) (*DeviceProfile, error) {
 	p, err := c.profileStore.Load(ctx)
 	if err != nil && !errors.Is(err, ErrProfileNotFound) {
 		return nil, err
