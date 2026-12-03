@@ -481,7 +481,7 @@ func assertV3SignatureHeaders(t *testing.T, hit captured) {
 
 func assertAnonymousWire(t *testing.T, seen []captured) {
 	t.Helper()
-	var registered, discovered, searched, detailed, played bool
+	var registered, discovered, searched, detailed, played, videoTabAttempted bool
 	for _, hit := range seen {
 		if hit.Header.Get("Cookie") != "" || hit.Header.Get("Authorization") != "" || hit.Header.Get("X-Tt-Token") != "" {
 			t.Fatalf("credential header on %s", hit.Path)
@@ -561,6 +561,22 @@ func assertAnonymousWire(t *testing.T, seen []captured) {
 			if q.Get("device_id") != "7100000000000001" || q.Get("iid") != "7100000000000002" || q.Get("channel") != model.DefaultDevice.Channel {
 				t.Fatal("device activation query lost the registered Xiaomi profile")
 			}
+		case protocol.PathVideoTab:
+			videoTabAttempted = true
+			if hit.Method != http.MethodGet || hit.Body != "" {
+				t.Fatalf("video_tab request method/body = %s/%q", hit.Method, hit.Body)
+			}
+			q, err := url.ParseQuery(hit.RawQuery)
+			if err != nil {
+				t.Fatalf("video_tab query is invalid: %v", err)
+			}
+			if q.Get("version_code") != "74332" || q.Get("version_name") != "7.4.3.32" ||
+				q.Get("device_id") != "7100000000000001" || q.Get("iid") != "7100000000000002" ||
+				q.Get("video_id") != "7100000000000201" ||
+				q.Get("rom_version") != model.DefaultDevice.PlaybackROMVersion() {
+				t.Fatalf("video_tab query lost playback profile/episode: %s", hit.RawQuery)
+			}
+			assertV5GETHeaders(t, hit.Header)
 		case protocol.PathPlaybackV5:
 			played = true
 			q, _ := url.ParseQuery(hit.RawQuery)
@@ -635,8 +651,9 @@ func assertAnonymousWire(t *testing.T, seen []captured) {
 			t.Fatalf("unexpected path %s", hit.Path)
 		}
 	}
-	if !registered || !discovered || !searched || !detailed || !played {
-		t.Fatalf("missing calls reg=%v discover=%v search=%v series=%v playback=%v", registered, discovered, searched, detailed, played)
+	if !registered || !discovered || !searched || !detailed || !played || !videoTabAttempted {
+		t.Fatalf("missing calls reg=%v discover=%v search=%v series=%v playback=%v video_tab=%v",
+			registered, discovered, searched, detailed, played, videoTabAttempted)
 	}
 }
 

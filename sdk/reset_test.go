@@ -129,7 +129,7 @@ func TestEmptyPlaybackMovesToFreshDevice(t *testing.T) {
 	if err != nil || pb == nil {
 		t.Fatalf("pb = %v err = %v", pb, err)
 	}
-	if s.registers != 2 || s.playbacks != 4 || s.singleCalls != 3 || s.multiCalls != 1 || s.videoTabCalls != 1 || s.legacyCalls != 1 {
+	if s.registers != 2 || s.playbacks != 4 || s.singleCalls != 3 || s.multiCalls != 1 || s.videoTabCalls != 2 || s.legacyCalls != 1 {
 		t.Fatalf("registers=%d playback=%d single=%d multi=%d video_tab=%d legacy=%d",
 			s.registers, s.playbacks, s.singleCalls, s.multiCalls, s.videoTabCalls, s.legacyCalls)
 	}
