@@ -63,10 +63,10 @@ func SignV3GET(baseURL string, pairs [][2]string, nowMillis int64, deviceID, ver
 		"sdk-version":          "2",
 		"passport-sdk-version": "50561",
 		"x-khronos":            strconv.FormatUint(uint64(ts), 10),
-		"x-ladon":              ladonHeader(ts, randUint32(), aid),
-		"x-argus":              argusHeader(query, bodyMD5, ts, randUint32(), aid, deviceID, queryValue(query, "iid")),
+		"x-ladon":              ladonHeader(ts, randUint32()|1, aid),
+		"x-argus":              argusHeader(query, bodyMD5, ts, randUint32()|1, aid, deviceID, queryValue(query, "iid")),
 		"x-gorgon":             xGorgonWithFlags(query, nil, false, ts, rnd, [2]byte{}, 67503104),
-		"x-helios":             assembleHelios(ts, ent.HeliosRandom),
+		"x-helios":             assembleHelios(ts, rnd),
 		"x-medusa":             medusa,
 		"x-tt-dt":              "",
 	}
