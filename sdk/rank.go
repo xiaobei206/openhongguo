@@ -60,10 +60,7 @@ func (c *Client) RankRows(ctx context.Context, cellID string, offset int) (*mode
 			return nil, err
 		}
 		ticket := c.clock().UnixMilli()
-		rawQuery, headers, err := sign.SignV3GET(c.apiOrigin+protocol.PathRankCells, protocol.SignedRankCellPairs(c.identity(p), cellID, offset, 20), ticket, p.DeviceID, protocol.VersionName, nil)
-		if err != nil {
-			return nil, err
-		}
+		rawQuery, headers := sign.SignGET(protocol.SignedRankCellPairs(c.identity(p), cellID, offset, 20), ticket, p.DeviceID, protocol.VersionName, nil)
 		raw, _, err := c.doRaw(ctx, "GET", c.apiOrigin+protocol.PathRankCells+"?"+rawQuery, anonymousHeaders(c, p, ticket, headers), nil)
 		if err != nil {
 			return nil, err
@@ -97,10 +94,7 @@ func (c *Client) RankGroups(ctx context.Context) ([]model.RankList, error) {
 		}
 		id := c.identity(p)
 		ticket := c.clock().UnixMilli()
-		rawQuery, headers, err := sign.SignV3GET(c.apiOrigin+protocol.PathDiscover, protocol.SignedDiscoverPairsIn(id, channel.RequestTab, channel.BottomTab), ticket, p.DeviceID, protocol.VersionName, nil)
-		if err != nil {
-			return nil, err
-		}
+		rawQuery, headers := sign.SignGET(protocol.SignedDiscoverPairsIn(id, channel.RequestTab, channel.BottomTab), ticket, p.DeviceID, protocol.VersionName, nil)
 		raw, _, err := c.doRaw(ctx, "GET", c.apiOrigin+protocol.PathDiscover+"?"+rawQuery, anonymousHeaders(c, p, ticket, headers), nil)
 		if err != nil {
 			return nil, err
@@ -293,10 +287,7 @@ func (c *Client) ShortRank(ctx context.Context, q ShortRankQuery) (*model.ShortR
 			return nil, err
 		}
 		ticket := c.clock().UnixMilli()
-		rawQuery, headers, err := sign.SignV3GET(c.apiOrigin+protocol.PathRankCells, protocol.SignedShortRankPairs(c.identity(p), content, board, cur), ticket, p.DeviceID, protocol.VersionName, nil)
-		if err != nil {
-			return nil, err
-		}
+		rawQuery, headers := sign.SignGET(protocol.SignedShortRankPairs(c.identity(p), content, board, cur), ticket, p.DeviceID, protocol.VersionName, nil)
 		raw, _, err := c.doRaw(ctx, "GET", c.apiOrigin+protocol.PathRankCells+"?"+rawQuery, anonymousHeaders(c, p, ticket, headers), nil)
 		if err != nil {
 			return nil, err
