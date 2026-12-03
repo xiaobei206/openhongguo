@@ -1,0 +1,183 @@
+# LVGUO Core 上游技术成果审计与跨项目交接记录
+
+> **审计日期：** 2026-12-04  
+> **本次目标仓库：** `xiaobei206/openhongguo`  
+> **审计时 openhongguo main：** `557d0070aa7dc537a179cfd178e668ce6c15081f`  
+> **上游参考仓库：** `Amor5207/lvguo-core`  
+> **上游审计基线：** `lvguo-core main`，当前可见 HEAD 为 `d9cf9b510e34c74f2ef2c17338d36f3ffc277a9b`；Core 最新版本为 1.1.10（提交 `870e8f7bd479dec711bc9fe689fc00b3e03398af`）。  
+> **记录性质：** 第一轮定向审计 / 部分源码对照，不代表所有接口、所有差异已经审计完成。
+
+## 1. 目的与后续用途
+
+本记录不是单次 BUG 复盘，而是把绿果已经公开的逆向和协议成果沉淀为长期技术情报。
+
+当前阶段只在 `openhongguo` 中研究、验证和吸收；`beixiaoguo-core` 暂不作为本轮开发目标。等新 Core 继续推进时，应把本文件作为迁移输入，避免重新翻阅同一批上游提交、重复做已经完成的差异分析。
+
+核心原则：
+
+1. 优先研究上游最新提交，不等自己的线上故障出现后才回头寻找修复。
+2. 以具体接口和请求路径为单位判定签名方式，不把一种签名全局套给所有请求。
+3. 吸收可验证的协议行为和修复结论，在本项目自己的架构中独立实现。
+4. 对每项差异标记事实、推断、验证状态；上游提交说明或本地单测本身不等于红果线上验证。
+5. 保留本记录和后续增补记录，供未来 `beixiaoguo-core` 逐项复用。
+
+## 2. 本次审查的绿果提交
+
+按提交时间顺序检查以下 Core 相关更新：
+
+| Core 版本 / 提交 | 日期（UTC） | 上游变更摘要 | 对本项目的意义 |
+|---|---|---|---|
+| 1.1.7 — [`59c02cc`](https://github.com/Amor5207/lvguo-core/commit/59c02cc19c07a6aa740c02cd7a64e213ef75e6c8) | 2026-12-02 | 移植真实 X-Argus / X-Ladon；将其用于播放签名；新增 mini-reel single 播放路由 | 需要区分播放签名与普通 App API 签名；关注单集播放路线 |
+| 1.1.8 — [`1b02b38`](https://github.com/Amor5207/lvguo-core/commit/1b02b38efa2c49045174a863134c60c0ec9d6dbf) | 2026-12-02 | 调整播放路由，优先 videotab，其次 single、dynamic、legacy；增加失败原因聚合 | 关注路线可用性、优先级和失败分类 |
+| 1.1.9 — [`98e13a6`](https://github.com/Amor5207/lvguo-core/commit/98e13a601012d70a87ef0aaf409e4c25f727148d) | 2026-12-02 | V5 签名风险标记调整；设备画像统一；Gorgon/Medusa 标记清零；Argus 设备型号字段改为读取请求画像 | 与匿名身份、设备参数一致性及 V5 稳定性直接相关 |
+| 1.1.10 — [`870e8f7`](https://github.com/Amor5207/lvguo-core/commit/870e8f7bd479dec711bc9fe689fc00b3e03398af) | 2026-12-03 | 将真实 X-Argus / X-Ladon 接入 `sign_v3`；进一步统一 7.4.3.32 设备画像和 UA | 不只是播放；普通 App API 的签名路径也需要逐接口对照 |
+
+上游当前 HEAD 后续还有 1.1.11 / 1.1.12 客户端层提交；本次聚焦协议相关的 1.1.7–1.1.10，没有把纯 TV 搜索键盘 UI 变更纳入协议吸收范围。后续审查必须重新读取上游 main，不可将本记录的 HEAD 当作永久最新值。
+
+## 3. 关键发现：sign_v3 是另一条签名路径，不是 V5 的替代品
+
+### 3.1 绿果实际结构
+
+对当前绿果源码的调用位置进行检查后，能确认至少存在以下不同签名路径：
+
+| 路径 | 已观察到的用途 | 备注 |
+|---|---|---|
+| Mobile V5 | 播放模型、单集/批量详情等播放器接口 | 不能因为存在 sign_v3 就替换为 sign_v3 |
+| `sign_v3` | `Account::signed` 发出的部分账号/收藏/预约请求，以及 `Content` 的搜索 Tab、搜索建议请求 | 生成真实 Argus/Ladon，并同时生成 Gorgon、Helios、Medusa 等请求头 |
+| Passport 签名 | 部分账号进度/历史更新请求（如 `account_post`） | 与 sign_v3 不同，不能合并处理 |
+| 普通未签名 / 其他签名 | 取决于各个接口 | 必须逐接口确认 |
+
+关键源码位置：
+
+- [绿果 sign_v3 实现：`core/src/sign/mod.rs`](https://github.com/Amor5207/lvguo-core/blob/870e8f7bd479dec711bc9fe689fc00b3e03398af/core/src/sign/mod.rs)
+- [绿果账号请求：`core/src/upstream/account.rs`](https://github.com/Amor5207/lvguo-core/blob/870e8f7bd479dec711bc9fe689fc00b3e03398af/core/src/upstream/account.rs)
+- [绿果内容请求：`core/src/upstream/content.rs`](https://github.com/Amor5207/lvguo-core/blob/870e8f7bd479dec711bc9fe689fc00b3e03398af/core/src/upstream/content.rs)
+- [绿果 Passport 签名：`core/src/sign/passport.rs`](https://github.com/Amor5207/lvguo-core/blob/870e8f7bd479dec711bc9fe689fc00b3e03398af/core/src/sign/passport.rs)
+- [绿果 V5 签名：`core/src/sign/v5.rs`](https://github.com/Amor5207/lvguo-core/blob/870e8f7bd479dec711bc9fe689fc00b3e03398af/core/src/sign/v5.rs)
+
+### 3.2 openhongguo 当前情况
+
+当前 `openhongguo` 中可见的实现：
+
+- `internal/protocol/sign/request.go` 的通用 `SignGET` / `SignPOST` 仍使用时间戳形式的 X-Argus / X-Ladon 占位值，并生成通用 Gorgon、Helios、Medusa。
+- `internal/protocol/sign/playback.go` 已实现真实 Argus 551 / Ladon 计算，并用于旧播放模型请求；该实现说明项目并非完全没有真实 Argus/Ladon。
+- `internal/protocol/sign/playback_v5.go` 的 V5 请求也已生成真实 Argus/Ladon，V5 Gorgon 使用零标记，并在 Medusa 消息中使用清零的 8 字节 flags。
+- 2026-12-04 的提交 `6c06cb0`、`e01c35d`、`557d007` 已将单集和批量详情接口切换到 Mobile V5 签名；具体请求约定见 [series-detail-v5-migration.md](reviews/series-detail-v5-migration.md)。
+
+因此，目前最值得继续审查的差异不是“给详情页换成 sign_v3”，而是：
+
+**openhongguo 通用非播放 `SignGET` / `SignPOST` 与绿果 `sign_v3` 之间是否存在需要吸收的差异。**
+
+已观察到的差异包括 X-Argus/X-Ladon 是否为真实签名、Gorgon 风险标记、时间戳和 ticket 的分支选择、Medusa 内容、请求头集合以及各接口的调用范围。但不能仅凭代码差异就认定所有通用接口都必须升级：openhongguo 的历史源码注释记录，2026-11-10 当时搜索、详情等读取路径仍接受旧占位头；这属于当时的观察，不能代替 2026-12-04 的实时验证。应按接口优先级建立 live contract 检查，再决定是否迁移。
+
+## 4. V5 与设备画像：已具备基础，仍需逐字段复核
+
+### 4.1 已吸收 / 当前已有
+
+- openhongguo 播放签名路径已经有真实 Argus 551 和 Ladon，不再只是 4 字节时间戳占位值。
+- V5 请求已经包含真实 Argus/Ladon。
+- V5 的 Gorgon flags 使用零值；V5 Medusa 消息的 8 字节风险标记也是零值。
+- V5 的 Argus 设备子消息会从签名 query 读取 `device_type`，不应无条件写死为单一机型。
+- 详情接口已经改为复用现有 Mobile V5 signer。
+
+### 4.2 仍需比较和验证
+
+需要把 openhongguo 与绿果 1.1.10 的 V5 输入、序列化和签名输出逐字段对照，而不是只看请求头名称：
+
+- query 参数顺序、缺省值、`_rticket` 生成和分支选择；
+- Argus protobuf 各字段、设备子消息、license、nonce 生命周期；
+- Ladon nonce、时间戳、AID 和字节序；
+- Gorgon 的 flags 与 SDK code；
+- Medusa flags、SDK code、设备子消息、环境字段和进程生命周期字段；
+- User-Agent 与 query 中 version/device/os/channel/ROM 参数的一致性；
+- 详情请求与 gzip 播放请求在 body 签名方式上的差别。
+
+不得把两个项目的 header 名称相同理解成签名输入或字节输出完全相同。
+
+### 4.3 设备画像原则
+
+绿果 1.1.10 使用统一的 7.4.3.32 设备画像（包括其默认 HONOR/PGT-AN10 画像）。openhongguo 则以自身匿名设备档案和配置为基础（README 当前默认机型为小米 14）。
+
+后续吸收时必须保证一份请求中的以下信息自洽：
+
+- query 中的 device_brand / device_type / os_version / os_api / version / channel / rom_version；
+- User-Agent；
+- Argus、Medusa 所序列化的设备子消息；
+- 注册/激活阶段所使用的设备画像。
+
+不能只因为绿果默认 HONOR PGT-AN10 就把 openhongguo 所有用户档案强制改成 HONOR；也不能出现 query 报小米、UA 报 HONOR、Argus 又使用第三种型号的混合画像。是否保留动态画像、采用固定画像或按接口使用 profile，应由实测结果决定。
+
+## 5. 播放路线的上游情报
+
+绿果 1.1.7 引入 mini-reel single 路由；1.1.8 又将 videotab 路由调到优先位置，后续保留 single、dynamic、legacy 等回退路线。
+
+绿果当前默认端点定义可见于 `core/src/config.rs`：
+
+- `/reading/bookapi/video_tab/video_model/v1/`（videotab）
+- `/novel/player/video_model/v1/`（single）
+- `/novel/player/multi_video_model...`（dynamic）
+- `/novel/player/multi_video_model/v1/`（legacy）
+
+本次没有完成这些路线与 openhongguo 当前播放协调逻辑的全量逐接口对照，故状态为 **待审计**，不能宣称已吸收或必须迁移。后续应记录每条路线的请求参数、body 压缩方式、签名方案、响应解析、成功率、空响应/错误分类和回退顺序。不要仅复制绿果的路线顺序；应根据本项目自己的匿名身份和 live contract 证据决定。
+
+## 6. 当前差异台账
+
+| ID | 主题 | openhongguo 当前状态 | 本轮结论 | 下一步 |
+|---|---|---|---|---|
+| SIGN-01 | 播放 V5 的真实 Argus/Ladon | 已实现 | 已具备基础实现 | 与绿果 1.1.10 逐字段对照并做向量/线上验证 |
+| SIGN-02 | V5 Gorgon / Medusa 风险标记 | V5 路径已经清零 | 部分对齐 | 对比全部输入字段及最终字节，不只比较 flags |
+| SIGN-03 | 通用 SignGET/SignPOST 对照 sign_v3 | 通用路径仍使用占位 Argus/Ladon | 重要待审计项 | 搜索所有调用点，按 endpoint 建矩阵；用脱敏 live contract 证据判定是否迁移 |
+| SIGN-04 | Passport 与 sign_v3 的边界 | openhongguo 现有通用签名路径未按绿果拆出此分类 | 待审计 | 逐项对照账号/历史/收藏/预约接口；当前匿名产品不必然需要全部账号能力 |
+| DEVICE-01 | 设备画像统一 | openhongguo 使用自身匿名 Profile | 需要比较 | 审核 query、UA、Argus、Medusa、ROM 的一致性，不盲目替换默认机型 |
+| PLAY-01 | videotab / single / dynamic / legacy 路线 | 本轮尚未完成全量对照 | 待审计 | 画出当前与上游路线矩阵，再决定改动 |
+| DETAIL-01 | 单集和批量详情 V5 | 已于 2026-12-04 切换 V5 | 已实现代码变更，待实测 | 确认线上详情响应和备用 Host 行为 |
+
+## 7. 后续 openhongguo 开发顺序
+
+本轮之后建议按以下顺序继续，不要把审计和修改混成一次大改：
+
+1. **SIGN-03：** 枚举 openhongguo 所有 `SignGET` / `SignPOST` 调用点，标注 endpoint、method、body、现有签名、对应绿果调用和当前 live contract 状态。
+2. **SIGN-01/02：** 对照两边 V5 签名器的参数、protobuf 字段、风险 flags、nonce 生命周期和 UA/profile；对有差异的地方先写测试。
+3. **DEVICE-01：** 审查注册信息、持久化匿名档案、请求 query 和所有签名头的画像一致性。
+4. **PLAY-01：** 对照各播放路线、优先级、fallback 和失败分类。
+5. 对有证据支持的差异逐项在 openhongguo main 原子提交，补充测试和本记录；全部完成后再判断 v1.0.6 是否具备发布条件。
+
+每个修复需要记录源 commit、目标文件、改动理由、测试、CI 和 live 验证状态。未经验证的项必须保留为 Open / Pending，不得写成已完成。
+
+## 8. 给未来 beixiaoguo-core 的迁移说明
+
+当 `beixiaoguo-core` 重新进入开发范围时，先读取本文件和届时最新的绿果提交，不要直接照搬本文件中的“当前状态”（那只是 2026-12-04 的快照）。
+
+建议迁移到新 Core 的知识：
+
+1. **签名方式必须按 endpoint 选择。** 至少把 Mobile V5、普通 App API 的 sign_v3 类签名、Passport 签名视为不同协议候选；不能用一个全局 Signer 覆盖全部接口。
+2. **把签名方案与 endpoint 请求契约绑定。** endpoint 的 method/path/query/body、签名方案、UA/profile、主备 host 应可审计并有独立测试。
+3. **设备画像作为完整一致的输入。** 画像来源、生命周期、默认值和 query/UA/Argus/Medusa 的映射都必须明确；不要把 Green 的静态默认画像当成协议强制值。
+4. **签名器纯函数化。** 输入请求快照、profile、timestamp/ticket 和 entropy，输出 query 与 headers；随机数/时钟可注入，便于确定性测试。签名器不隐藏网络调用。
+5. **按最小差异吸收。** 先建 fixture/签名向量，再实现 adapter；保持旧行为回归测试，必要时按接口灰度切换。
+6. **路线调度与签名分离。** videotab/single/dynamic/legacy 是播放路由策略，V5/sign_v3/Passport 是签名协议，两者不要混为一个开关。
+7. **许可证和来源边界先审查。** 本记录描述上游行为，不是授权复制源码。绿果仓库标注 GPL-3.0，openhongguo 是 Apache-2.0；未来新 Core 若要直接移植代码，必须先审查源文件版权、许可证兼容性、NOTICE/归属和目标仓库自身许可。默认优先独立实现可观察的行为，不直接复制实现。
+
+建议新 Core 重新进入开发时，在其 `docs/compatibility/` 下创建新的迁移执行记录，引用本文件及当时最新的上游 SHA，逐项把上面的差异台账转为 Core 的适配状态。不要直接修改本文件来冒充新 Core 已完成。
+
+## 9. 上游来源与可追溯代码位置
+
+### lvguo-core
+
+- [1.1.7：真实 Argus/Ladon 与 single route](https://github.com/Amor5207/lvguo-core/commit/59c02cc19c07a6aa740c02cd7a64e213ef75e6c8)
+- [1.1.8：videotab 优先](https://github.com/Amor5207/lvguo-core/commit/1b02b38efa2c49045174a863134c60c0ec9d6dbf)
+- [1.1.9：V5 标记与统一画像](https://github.com/Amor5207/lvguo-core/commit/98e13a601012d70a87ef0aaf409e4c25f727148d)
+- [1.1.10：sign_v3 接入真实 Argus/Ladon](https://github.com/Amor5207/lvguo-core/commit/870e8f7bd479dec711bc9fe689fc00b3e03398af)
+- [当前 Core 配置与播放路线](https://github.com/Amor5207/lvguo-core/blob/d9cf9b510e34c74f2ef2c17338d36f3ffc277a9b/core/src/config.rs)
+- [当前 sign_v3](https://github.com/Amor5207/lvguo-core/blob/d9cf9b510e34c74f2ef2c17338d36f3ffc277a9b/core/src/sign/mod.rs)
+
+### openhongguo
+
+- [通用请求签名：`internal/protocol/sign/request.go`](https://github.com/xiaobei206/openhongguo/blob/557d0070aa7dc537a179cfd178e668ce6c15081f/internal/protocol/sign/request.go)
+- [旧播放请求真实 Argus/Ladon：`internal/protocol/sign/playback.go`](https://github.com/xiaobei206/openhongguo/blob/557d0070aa7dc537a179cfd178e668ce6c15081f/internal/protocol/sign/playback.go)
+- [Mobile V5：`internal/protocol/sign/playback_v5.go`](https://github.com/xiaobei206/openhongguo/blob/557d0070aa7dc537a179cfd178e668ce6c15081f/internal/protocol/sign/playback_v5.go)
+- [详情 V5 迁移记录](reviews/series-detail-v5-migration.md)
+
+---
+
+**本记录的状态：** 已完成首轮重点提交审阅与局部源码对照；SIGN-03、DEVICE-01、PLAY-01 和 V5 全字段核验仍未完成。未来 Core 迁移尚未开始。
