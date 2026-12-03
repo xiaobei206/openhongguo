@@ -31,6 +31,11 @@ func (c *Client) GetSeries(ctx context.Context, seriesID string) (*model.Series,
 // 拒绝 30 并返回 100001（2026-10-24 实测）；取 10 可让响应保持在约 1 MB 以内。
 const seriesBatchSize = 10
 
+// The player detail service has a distinct backup host. Keep the observed
+// primary first; the B host below is only for the detail routes and does not
+// alter the rest of the catalogue API routing.
+const defaultSeriesBackupOrigin = "https://api3-normal-sinfonlinea.fqnovel.com"
+
 // GetSeriesBatch 加载多部短剧及其分集，按请求顺序返回。
 // 服务端不认识的 ID 会被略去；重复的 ID 只查询一次。
 //
@@ -60,9 +65,7 @@ func (c *Client) GetSeriesBatch(ctx context.Context, seriesIDs []string) ([]mode
 			if err != nil {
 				return nil, err
 			}
-			ticket := c.clock().UnixMilli()
-			rawQuery, headers := sign.SignPOST(protocol.PathSeriesBatch, protocol.DeviceQueryPairs(c.identity(p)), ticket, p.DeviceID, protocol.VersionName, body, nil)
-			raw, _, err := c.doRaw(ctx, "POST", c.apiOrigin+protocol.PathSeriesBatch+"?"+rawQuery, anonymousHeaders(c, p, ticket, headers), body)
+			raw, err := c.seriesRequest(ctx, p, protocol.PathSeriesBatch, body)
 			if err != nil {
 				return nil, err
 			}
@@ -116,9 +119,7 @@ func (c *Client) seriesDetail(ctx context.Context, seriesID string) (*model.Seri
 	if err != nil {
 		return nil, nil, err
 	}
-	ticket := c.clock().UnixMilli()
-	rawQuery, headers := sign.SignPOST(protocol.PathSeries, protocol.DeviceQueryPairs(c.identity(p)), ticket, p.DeviceID, protocol.VersionName, body, nil)
-	raw, _, err := c.doRaw(ctx, "POST", c.apiOrigin+protocol.PathSeries+"?"+rawQuery, anonymousHeaders(c, p, ticket, headers), body)
+	raw, err := c.seriesRequest(ctx, p, protocol.PathSeries, body)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -128,6 +129,125 @@ func (c *Client) seriesDetail(ctx context.Context, seriesID string) (*model.Seri
 	}
 	c.rememberEpisodeContentTypes(series, episodes)
 	return series, episodes, nil
+}
+
+// seriesRequest prefers the mobile V5 signer for player detail endpoints.
+// The previous generic signer remains a narrow compatibility fallback for an
+// empty/unsupported V5 response; it is not the primary request path.
+func (c *Client) seriesRequest(ctx context.Context, p *DeviceProfile, path string, body []byte) ([]byte, error) {
+	raw, err := c.seriesV5Request(ctx, p, path, body)
+	if err == nil {
+		return raw, nil
+	}
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return nil, ctxErr
+	}
+	if !seriesLegacyFallbackEligible(err) {
+		return nil, err
+	}
+	if c.logger != nil {
+		c.logger.Printf("series request path=%s fallback=legacy reason=%s", path, seriesRequestFailureClass(err))
+	}
+	ticket := c.clock().UnixMilli()
+	query, headers := sign.SignPOST(path, protocol.DeviceQueryPairs(c.identity(p)), ticket, p.DeviceID, protocol.VersionName, body, nil)
+	legacy, _, fallbackErr := c.doRaw(ctx, "POST", c.apiOrigin+path+"?"+query, anonymousHeaders(c, p, ticket, headers), body)
+	if fallbackErr != nil {
+		return nil, fmt.Errorf("series V5 request failed (%v); legacy fallback failed: %w", err, fallbackErr)
+	}
+	return legacy, nil
+}
+
+// seriesV5Request signs the exact JSON bytes sent to video_detail or
+// multi_video_detail. Unlike the compressed playback model routes, detail
+// requests use an uncompressed JSON body.
+func (c *Client) seriesV5Request(ctx context.Context, p *DeviceProfile, path string, body []byte) ([]byte, error) {
+	origins := []string{c.apiOrigin}
+	if c.apiOrigin == defaultAPIOrigin {
+		origins = append(origins, defaultSeriesBackupOrigin)
+	}
+	var lastErr error
+	for index, origin := range origins {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		ticket := c.clock().UnixMilli()
+		query, signed, err := c.playbackSigner.Sign(protocol.PlaybackV5Pairs(c.identity(p)), ticket, body, nil)
+		if err != nil {
+			return nil, err
+		}
+		headers := anonymousHeaders(c, p, ticket, signed)
+		headers["User-Agent"] = protocol.PlaybackUserAgent(c.deviceOf(p))
+		headers["Accept"] = "application/json"
+		headers["x-ss-req-ticket"] = fmt.Sprint(ticket)
+		headers["sdk-version"] = "2"
+		headers["passport-sdk-version"] = "5051452"
+		headers["x-vc-bdturing-sdk-version"] = "4.0.3.cn"
+		if p.StoreRegion != "" {
+			headers["x-tt-store-region"] = p.StoreRegion
+		}
+		if p.StoreRegionSrc != "" {
+			headers["x-tt-store-region-src"] = p.StoreRegionSrc
+		}
+		if c.logger != nil {
+			c.logger.Printf("series request method=POST path=%s host=%s signer=v5 attempt=%d/%d body_bytes=%d",
+				path, strings.TrimPrefix(origin, "https://"), index+1, len(origins), len(body))
+		}
+		raw, _, requestErr := c.doRaw(ctx, "POST", origin+path+"?"+query, headers, body)
+		if requestErr == nil {
+			if c.logger != nil {
+				c.logger.Printf("series response path=%s host=%s signer=v5 result=ok response_bytes=%d",
+					path, strings.TrimPrefix(origin, "https://"), len(raw))
+			}
+			return raw, nil
+		}
+		lastErr = requestErr
+		if c.logger != nil {
+			c.logger.Printf("series response path=%s host=%s signer=v5 result=error error_type=%T",
+				path, strings.TrimPrefix(origin, "https://"), requestErr)
+		}
+		if index+1 >= len(origins) || !seriesBackupRetryable(requestErr) {
+			return nil, requestErr
+		}
+	}
+	return nil, lastErr
+}
+
+// seriesBackupRetryable mirrors the upstream detail client's bounded retry
+// policy: retry another host for empty responses, transport/5xx failures, and
+// the known transient service code 101116. Do not retry auth or rate limits.
+func seriesBackupRetryable(err error) bool {
+	if errors.Is(err, ErrAnonymousLimited) || errors.Is(err, ErrTransport) {
+		return true
+	}
+	var apiErr *APIError
+	if errors.As(err, &apiErr) {
+		return apiErr.HTTPStatus >= 500
+	}
+	var codeErr *CodeError
+	return errors.As(err, &codeErr) && codeErr.Code == 101116
+}
+
+func seriesLegacyFallbackEligible(err error) bool {
+	if errors.Is(err, ErrAnonymousLimited) || playbackRouteUnavailable(err) {
+		return true
+	}
+	var codeErr *CodeError
+	return errors.As(err, &codeErr) && codeErr.Code == 101116
+}
+
+func seriesRequestFailureClass(err error) string {
+	switch {
+	case errors.Is(err, ErrAnonymousLimited):
+		return "empty_v5_response"
+	case playbackRouteUnavailable(err):
+		return "v5_route_unavailable"
+	default:
+		var codeErr *CodeError
+		if errors.As(err, &codeErr) && codeErr.Code == 101116 {
+			return "transient_service_code_101116"
+		}
+		return "other"
+	}
 }
 
 // rememberEpisodeContentTypes keeps catalogue content types available to the
