@@ -77,7 +77,6 @@ func SignV3GET(baseURL string, pairs [][2]string, nowMillis int64, deviceID, ver
 	return query, headers, nil
 }
 
-
 func encodeV3Query(pairs [][2]string) string {
 	parts := make([]string, len(pairs))
 	for i, pair := range pairs {
