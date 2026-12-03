@@ -76,10 +76,7 @@ func (c *Client) Discover(ctx context.Context, opts DiscoverOptions) (*Page[mode
 			return finishDiscover(more.Items, next, more)
 		}
 		ticket := c.clock().UnixMilli()
-		rawQuery, headers, err := sign.SignV3GET(c.apiOrigin+protocol.PathDiscover, protocol.SignedDiscoverPairsIn(id, channel.RequestTab, channel.BottomTab), ticket, p.DeviceID, protocol.VersionName, nil)
-		if err != nil {
-			return nil, err
-		}
+		rawQuery, headers := sign.SignGET(protocol.SignedDiscoverPairsIn(id, channel.RequestTab, channel.BottomTab), ticket, p.DeviceID, protocol.VersionName, nil)
 		raw, _, err := c.doRaw(ctx, "GET", c.apiOrigin+protocol.PathDiscover+"?"+rawQuery, anonymousHeaders(c, p, ticket, headers), nil)
 		if err != nil {
 			if errors.Is(err, ErrEndOfList) {
@@ -109,10 +106,7 @@ func (c *Client) Discover(ctx context.Context, opts DiscoverOptions) (*Page[mode
 
 func (c *Client) cellChange(ctx context.Context, p *DeviceProfile, id protocol.SearchIdentity, next protocol.FeedContinuation) (*protocol.CatalogPage, error) {
 	ticket := c.clock().UnixMilli()
-	changeQuery, changeHeaders, err := sign.SignV3GET(c.apiOrigin+protocol.PathCellChange, protocol.SignedCellChangePairs(id, next), ticket, p.DeviceID, protocol.VersionName, nil)
-	if err != nil {
-		return nil, err
-	}
+	changeQuery, changeHeaders := sign.SignGET(protocol.SignedCellChangePairs(id, next), ticket, p.DeviceID, protocol.VersionName, nil)
 	moreRaw, _, err := c.doRaw(ctx, "GET", c.apiOrigin+protocol.PathCellChange+"?"+changeQuery, anonymousHeaders(c, p, ticket, changeHeaders), nil)
 	if err != nil {
 		return nil, err
@@ -189,10 +183,7 @@ func (c *Client) Search(ctx context.Context, query string, opts SearchOptions) (
 			pairs = append(pairs, [2]string{"selected_items", selected})
 		}
 		ticket := c.clock().UnixMilli()
-		rawQuery, headers, err := sign.SignV3GET(c.apiOrigin+protocol.PathSearch, pairs, ticket, p.DeviceID, protocol.VersionName, nil)
-		if err != nil {
-			return nil, err
-		}
+		rawQuery, headers := sign.SignGET(pairs, ticket, p.DeviceID, protocol.VersionName, nil)
 		raw, _, err := c.doRaw(ctx, "GET", c.apiOrigin+protocol.PathSearch+"?"+rawQuery, anonymousHeaders(c, p, ticket, headers), nil)
 		if err != nil {
 			if errors.Is(err, ErrEndOfList) {
