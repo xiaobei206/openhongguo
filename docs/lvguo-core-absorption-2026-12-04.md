@@ -209,6 +209,8 @@
 
 **上游分歧提醒：** Green `core/src/config.rs` 的配置表也为 `search_suggest` 同一路径标注 `sign: "v5"`，但 `Content::app_suggest` 的直接调用使用 `Account::signed` / sign_v3。可能代表不同调用通道。Open 当前采用 Green 高层 `suggest()` 实际执行的 sign_v3 路径；尚无 live contract 证据证明所有该 URL 的调用都必须使用 V3。未来若改走配置化 API，必须重新验证。
 
+**Medusa 内嵌画像观察：** Green 1.1.10 的 `core/src/sign/mod.rs::device_proto` 仍硬编码 Redmi / Android 16 类字段及固定环境值；同一版 `Account.params()` 和 `APP_UA` 默认却是 HONOR / Android 14 / 7.4.3.32。其 `sign_v3` 因而并不是所有层都来自同一份运行时画像。Open 的 `assembleMedusaV3` 保留了这一上游 Medusa 子消息结构，而 query 与外层 UA 仍按本项目的匿名 DeviceProfile 生成。此差异已知但未做线上 A/B；后续若重构，应优先用实际请求/响应证据决定 Medusa 子画像是否应动态化，不能只照搬“统一画像”文字说明。
+
 **明确没有迁移的 endpoint：**
 
 - Open `PathDiscover`：`/reading/bookapi/bookmall/tab/v`；Green 对应 feed `sign_v3` 调用使用 `/reading/bookapi/bookmall/tab/v1/`。
