@@ -1,3 +1,7 @@
+## 1.0.5
+
+- 见 [v1.0.5 的发布说明](https://github.com/xiaobei206/openhongguo/releases/tag/v1.0.5)。
+
 ## 1.0.4
 
 - Treat playback business code 110001 (HTTP 200, “未知异常” / “unknown error”) as an anonymous-profile rejection for playback only; rotate the persisted anonymous profile and retry within the existing `deviceResets` limit.
