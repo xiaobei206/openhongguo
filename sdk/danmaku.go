@@ -6,7 +6,6 @@ import (
 	"sync"
 
 	"github.com/beilunyang/openhongguo/internal/protocol"
-	"github.com/beilunyang/openhongguo/internal/protocol/sign"
 	"github.com/beilunyang/openhongguo/sdk/model"
 )
 
