@@ -1629,16 +1629,18 @@ func TestContentKeyUnwrapsKeyMaterial(t *testing.T) {
 	}
 }
 
-func TestResolvePlaybackFallsBackToVideoTab(t *testing.T) {
+func TestResolvePlaybackPrefersVideoTab(t *testing.T) {
 	var paths []string
+	var playbackPaths []string
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		paths = append(paths, r.URL.Path)
+		if r.URL.Path == protocol.PathPlaybackSingle || r.URL.Path == protocol.PathPlaybackV5 || r.URL.Path == protocol.PathVideoTab {
+			playbackPaths = append(playbackPaths, r.URL.Path)
+		}
 		switch r.URL.Path {
 		case protocol.PathRegister:
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write(fixture(t, "register-response.json"))
-		case protocol.PathPlaybackV5:
-			w.WriteHeader(http.StatusOK)
 		case protocol.PathVideoTab:
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write(fixture(t, "video-tab-playback.json"))
@@ -1654,8 +1656,8 @@ func TestResolvePlaybackFallsBackToVideoTab(t *testing.T) {
 	if len(playback.Streams) != 1 || playback.Streams[0].Definition != "360p" {
 		t.Fatalf("playback = %+v", playback)
 	}
-	if !containsPath(paths, protocol.PathPlaybackV5) || !containsPath(paths, protocol.PathVideoTab) {
-		t.Fatalf("paths = %v", paths)
+	if len(playbackPaths) != 1 || playbackPaths[0] != protocol.PathVideoTab {
+		t.Fatalf("playback route order = %v (all paths %v)", playbackPaths, paths)
 	}
 }
 
@@ -1701,7 +1703,7 @@ func TestResolvePlaybackFallsBackToLegacyWhenVideoTabIsEmpty(t *testing.T) {
 }
 
 func TestNonEmptyPlaybackResponseWithoutModelFallsBackToMulti(t *testing.T) {
-	var singleCalls, multiCalls int
+	var singleCalls, multiCalls, videoTabCalls int
 	var paths []string
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		paths = append(paths, r.URL.Path)
@@ -1721,7 +1723,7 @@ func TestNonEmptyPlaybackResponseWithoutModelFallsBackToMulti(t *testing.T) {
 			multiCalls++
 			_, _ = w.Write(fixture(t, "clear-playback.json"))
 		case protocol.PathVideoTab:
-			t.Errorf("video_tab should not be needed after multi playback succeeds")
+			videoTabCalls++
 			w.WriteHeader(http.StatusOK)
 		default:
 			http.NotFound(w, r)
@@ -1735,8 +1737,8 @@ func TestNonEmptyPlaybackResponseWithoutModelFallsBackToMulti(t *testing.T) {
 	if playback == nil || len(playback.Streams) != 2 {
 		t.Fatalf("playback = %+v", playback)
 	}
-	if singleCalls != 1 || multiCalls != 1 || !containsPath(paths, protocol.PathPlaybackV5) {
-		t.Fatalf("single=%d multi=%d paths=%v", singleCalls, multiCalls, paths)
+	if singleCalls != 1 || multiCalls != 1 || videoTabCalls != 1 || !containsPath(paths, protocol.PathPlaybackV5) {
+		t.Fatalf("single=%d multi=%d videoTab=%d paths=%v", singleCalls, multiCalls, videoTabCalls, paths)
 	}
 }
 
