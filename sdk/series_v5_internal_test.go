@@ -212,7 +212,6 @@ func TestSeriesRequestFallsBackToLegacyOnlyAfterEmptyV5Responses(t *testing.T) {
 	}
 }
 
-
 func TestV5RequestWithBackupUsesPrimaryThenResignsForBackup(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
@@ -222,17 +221,17 @@ func TestV5RequestWithBackupUsesPrimaryThenResignsForBackup(t *testing.T) {
 		body   []byte
 	}{
 		{
-			name: "short rank GET",
+			name:   "short rank GET",
 			method: "GET",
-			path: protocol.PathRankCells,
+			path:   protocol.PathRankCells,
 			pairs: func(c *Client, p *DeviceProfile) [][2]string {
 				return protocol.PlaybackShortRankPairs(c.identity(p), "human", "", protocol.ShortCursor{})
 			},
 		},
 		{
-			name: "danmaku POST",
+			name:   "danmaku POST",
 			method: "POST",
-			path: "/novel/commentapi/comment/list/7100000000000201/v1/",
+			path:   "/novel/commentapi/comment/list/7100000000000201/v1/",
 			pairs: func(c *Client, p *DeviceProfile) [][2]string {
 				return protocol.PlaybackV5Pairs(c.identity(p))
 			},
