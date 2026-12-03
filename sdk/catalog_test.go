@@ -2,6 +2,7 @@ package sdk_test
 
 import (
 	"compress/gzip"
+	"encoding/base64"
 	"context"
 	"encoding/json"
 	"errors"
