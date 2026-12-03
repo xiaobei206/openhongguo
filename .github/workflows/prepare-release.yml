@@ -3,7 +3,7 @@
 # dry-run path so a version can be tested before it is published.
 #
 # The build job builds the Go core once for every mobile binding, runs the
-# tests (including playback fallback_api codec compatibility and bounded 110001 anonymous-profile rotation regressions),
+# tests (including playback fallback_api codec compatibility, playback-only 110001 identity rotation, and the non-playback no-rotation regression),
 # and calculates the Swift Package checksum. The tag job commits the
 # generated version/checksum changes, pushes the tag, and creates the Release.
 # This workflow publishes only GitHub assets; it does not publish to package
