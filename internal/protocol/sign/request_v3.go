@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"strconv"
+	"strings"
 )
 
 // SignV3GET signs an App API GET using the mobile sign_v3 request family.
