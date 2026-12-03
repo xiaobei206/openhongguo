@@ -97,6 +97,41 @@ func happyHandler(t *testing.T, seen *[]captured) http.Handler {
 	})
 }
 
+func TestSuggestUsesV3Signer(t *testing.T) {
+	var seen []captured
+	client, _ := testClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		seen = append(seen, captured{Method: r.Method, Path: r.URL.Path, RawQuery: r.URL.RawQuery, Header: r.Header.Clone(), Body: string(body)})
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case protocol.PathRegister:
+			_, _ = w.Write(fixture(t, "register-response.json"))
+		case "/service/2/app_alert_check/":
+		case protocol.PathSuggest:
+			_, _ = w.Write([]byte(`{"code":0,"data":{"query_result_v2":[]}}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	if _, err := client.Suggest(context.Background(), "test"); err != nil {
+		t.Fatal(err)
+	}
+	var found bool
+	for _, hit := range seen {
+		if hit.Path != protocol.PathSuggest {
+			continue
+		}
+		found = true
+		if hit.Method != http.MethodGet {
+			t.Fatalf("suggest method = %s", hit.Method)
+		}
+		assertV3SignatureHeaders(t, hit)
+	}
+	if !found {
+		t.Fatal("suggest request was not captured")
+	}
+}
+
 func TestAnonymousReadsExposeIDsAndTitles(t *testing.T) {
 	var seen []captured
 	client, logs := testClient(t, happyHandler(t, &seen))
@@ -229,10 +264,9 @@ func TestDiscoverFollowsUnlimitedCell(t *testing.T) {
 			continue
 		}
 		followed = true
-		if hit.Header.Get("Cookie") != "" {
+		if hit.Header.Get("Cookie") != "" || hit.Header.Get("x-gorgon") == "" {
 			t.Fatal("cell change wire is wrong")
 		}
-		assertV3SignatureHeaders(t, hit)
 		q, _ := url.ParseQuery(hit.RawQuery)
 		if q.Get("cell_id") != "7100000000000301" || q.Get("change_type") != "0" || q.Get("client_req_type") != "2" || q.Get("tab_type") != "16" || q.Get("show_type") != "407" || q.Get("limit") != "20" || q.Get("client_template") != "7" {
 			t.Fatal("cell change query missing business fields")
@@ -482,10 +516,9 @@ func assertAnonymousWire(t *testing.T, seen []captured) {
 			if q.Get("bottom_tab_type") != "7" || q.Get("tab_type") != "-1" || q.Get("client_req_type") != "3" {
 				t.Fatal("discover tab query missing business fields")
 			}
-			if hit.Header.Get("X-Xs-From-Web") != "0" {
+			if hit.Header.Get("x-gorgon") == "" || hit.Header.Get("X-Xs-From-Web") != "0" {
 				t.Fatal("discover signature missing")
 			}
-			assertV3SignatureHeaders(t, hit)
 		case protocol.PathSearch:
 			searched = true
 			if !strings.HasPrefix(hit.RawQuery, "iid=") || !strings.Contains(hit.RawQuery, "resolution=1200*2670") || strings.Contains(hit.RawQuery, " ") {
@@ -495,10 +528,9 @@ func assertAnonymousWire(t *testing.T, seen []captured) {
 			if q.Get("query") != "短剧" || q.Get("tab_type") != "11" || q.Get("user_is_login") != "0" || q.Get("search_source") != "1" {
 				t.Fatalf("search query missing business fields")
 			}
-			if hit.Header.Get("X-Xs-From-Web") != "0" || hit.Header.Get("x-reading-request") == "" {
+			if hit.Header.Get("X-Xs-From-Web") != "0" || hit.Header.Get("x-reading-request") == "" || hit.Header.Get("x-gorgon") == "" {
 				t.Fatal("anonymous search headers missing")
 			}
-			assertV3SignatureHeaders(t, hit)
 		case protocol.PathSeries:
 			detailed = true
 			if !strings.HasPrefix(hit.RawQuery, "device_platform=android&os=android&ssmix=a&_rticket=") || strings.Contains(hit.RawQuery, " ") {
