@@ -253,12 +253,15 @@ Open 的 `ShortRank` 使用同一个 `/reading/bookapi/bookmall/cell/change/v1/`
 - `internal/protocol/playback_v5.go` / `playback_v5_test.go`（ShortRank V5 参数构造）
 - `sdk/catalog.go`（Suggest V3）
 - `sdk/rank.go`（ShortRank V5）
+- `sdk/v5_request.go`（通用 V5 primary/backup 请求器；每个 Host 重新生成签名；custom origin 隔离）
+- `sdk/series.go`（统一 `v5BackupRetryable` / `v5RequestFailureClass` 错误分类）
+- `sdk/series_v5_internal_test.go`（rank GET / danmaku POST 主备次序、body 和 headers、custom origin、auth non-retry 回归）
 - `sdk/danmaku.go`（Danmaku list V5 POST）
 - `sdk/danmaku_test.go`（V5 headers 与实际 body stub 回归断言）
 - `sdk/catalog_test.go`（V3 Suggest、V5 ShortRank 和 VideoTab route-order wire assertions）
 - `sdk/media.go`（VideoTab 首选，single/multi/legacy 保留回退）
 
-本节对应的代码吸收提交包括：V3 初版 `038a823b529a2a5a953a54906a6864b146367173`；ShortRank V5 `4925d6eb1388dffd30c33194f74e0eb64abf6f1d`；VideoTab 优先级及测试 `dab0e95e6cf6a76c1e644f05b9b87aab5527eba3`、`3722d0942425b600a4c6b7655a8637a0167f785d`、`7019d6df5bc45b9fda1aabf32abd9e6fc1d03121`、`8743ba05265c1221c3852c8340a0d91268f65e48`；Danmaku V5 `37a5a9cec8b8715085f9b5350d76ed64a039746a` 与导入清理 `f9c881c0aee1a86d0d2ee362b8e9d64e105803a7`；V3 query 编码对齐 `df90d063f29df1059a4bfab3fc62375efe4a191a`、`3058800f096382370004eded0f3cffb8569f8627`；V3/V5 共用 mobile query 编码 `fbb499c056598646292cd99fbd953f16d7813426`。**本节记录时的最新代码 SHA 为 `fbb499c056598646292cd99fbd953f16d7813426`**；后续仅文档提交的 SHA 另计。上游依据仍为本文件前述 Green 1.1.7–1.1.10 的固定 commit.
+本节对应的代码吸收提交包括：V3 初版 `038a823b529a2a5a953a54906a6864b146367173`；ShortRank V5 `4925d6eb1388dffd30c33194f74e0eb64abf6f1d`；VideoTab 优先级及测试 `dab0e95e6cf6a76c1e644f05b9b87aab5527eba3`、`3722d0942425b600a4c6b7655a8637a0167f785d`、`7019d6df5bc45b9fda1aabf32abd9e6fc1d03121`、`8743ba05265c1221c3852c8340a0d91268f65e48`；Danmaku V5 `37a5a9cec8b8715085f9b5350d76ed64a039746a` 与导入清理 `f9c881c0aee1a86d0d2ee362b8e9d64e105803a7`；V3/V5 mobile query 编码 `df90d063f29df1059a4bfab3fc62375efe4a191a`、`3058800f096382370004eded0f3cffb8569f8627`、`fbb499c056598646292cd99fbd953f16d7813426`；rank/danmaku bounded V5 host failover `edd88868e8012f8cf74bbce7acf94bc4001f9d87`、`2898a38b8baada43966469134385b408dc1c40f0`、`418e10cb969924e593f939a5838ae4bd12a4a151`、`74fde146c4050018da697a4fcaa3d49ac8cdf9f8`、`35f9e094d7f753fbfa4ccbecaf7f688a999e6abd`。**本节记录时的最新代码 SHA 为 `35f9e094d7f753fbfa4ccbecaf7f688a999e6abd`**；后续仅文档提交的 SHA 另计。上游依据仍为本文件前述 Green 1.1.7–1.1.10 的固定 commit.
 
 **剩余工作：** 检查最终 HEAD 的 GitHub Actions 全部平台任务；补足 PLAY-01 multi/dynamic 路线矩阵、V5 全字段差异表，以及其他 SignGET/SignPOST endpoint 的逐项映射。ShortRank 与 Danmaku 的本地自动化测试和 CI 不等于红果线上接受；用户最终人工测试前，不发布 v1.0.6。
 
