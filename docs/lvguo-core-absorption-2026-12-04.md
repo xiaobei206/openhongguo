@@ -132,6 +132,7 @@
 | PLAY-01 | videotab / single / dynamic / legacy 路线 | Open 已调整为 `videotab → single → multi → legacy`；Green 顺序为 `videotab → single → dynamic → legacy` | 已吸收首选路线顺序；multi 路线契约仍不同 | 对齐 Open multi 与 Green dynamic/legacy 的 path/body/identity、VideoTab 空 body 哈希和 Host，并完成 live 验证 |
 | DETAIL-01 | 单集和批量详情 V5 | 已于 2026-12-04 切换 V5 | 已实现代码变更，待实测 | 确认线上详情响应和备用 Host 行为 |
 | RANK-01 | 短剧榜 `/cell/change/v1/` | `ShortRank` 已使用 PlaybackV5Pairs + Mobile V5；旧业务分页字段保留 | 已吸收签名族，query schema 非逐字复制 | 完成线上 V5 GET 接受验证；继续审查 `RankRows`、`RankGroups` 的独立契约 |
+| DANMAKU-01 | 弹幕列表 `/comment/list/{ep}/v1/` | 已改用 Mobile V5，按实际未压缩 JSON body 签名 | 与 Green `danmaku_list` V5 path/method/body family 对齐 | 完成线上 V5 POST 接受验证；确认分页请求及空窗口行为仍正常 |
 
 ## 7. 后续 openhongguo 开发顺序
 
@@ -204,7 +205,9 @@
 
 **当前唯一迁移到 SignV3GET 的公开 SDK endpoint：**
 
-- `GET /reading/bookapi/search/suggest/v1/`（`sdk.Suggest`）。该 endpoint path/version 与 Green 1.1.10 `core/src/upstream/content.rs` 中 `/reading/bookapi/search/suggest/v1/` 的 `Account::signed` 调用一致。
+- `GET /reading/bookapi/search/suggest/v1/`（`sdk.Suggest`）。Green 1.1.10 的 `Content::app_suggest` 经 `Account::signed` 对该路径使用 sign_v3。
+
+**上游分歧提醒：** Green `core/src/config.rs` 的配置表也为 `search_suggest` 同一路径标注 `sign: "v5"`，但 `Content::app_suggest` 的直接调用使用 `Account::signed` / sign_v3。可能代表不同调用通道。Open 当前采用 Green 高层 `suggest()` 实际执行的 sign_v3 路径；尚无 live contract 证据证明所有该 URL 的调用都必须使用 V3。未来若改走配置化 API，必须重新验证。
 
 **明确没有迁移的 endpoint：**
 
@@ -244,9 +247,11 @@ Open 的 `ShortRank` 使用同一个 `/reading/bookapi/bookmall/cell/change/v1/`
 - `internal/protocol/playback_v5.go` / `playback_v5_test.go`（ShortRank V5 参数构造）
 - `sdk/catalog.go`（Suggest V3）
 - `sdk/rank.go`（ShortRank V5）
+- `sdk/danmaku.go`（Danmaku list V5 POST）
+- `sdk/danmaku_test.go`（V5 headers 与实际 body stub 回归断言）
 - `sdk/catalog_test.go`（V3 Suggest、V5 ShortRank 和 VideoTab route-order wire assertions）
 - `sdk/media.go`（VideoTab 首选，single/multi/legacy 保留回退）
 
 本节对应代码工作从 commit `038a823b529a2a5a953a54906a6864b146367173` 开始，经 endpoint mapping 收窄、ShortRank V5 适配和 VideoTab 优先级调整，相关代码提交包括 `4925d6eb1388dffd30c33194f74e0eb64abf6f1d`、`dab0e95e6cf6a76c1e644f05b9b87aab5527eba3`、`7019d6df5bc45b9fda1aabf32abd9e6fc1d03121`。文档提交前的代码 HEAD 是 `7019d6df5bc45b9fda1aabf32abd9e6fc1d03121`；后续文档本身的 SHA 另计。上游依据仍为本文件前述 Green 1.1.7–1.1.10 的固定 commit。
 
-**剩余工作：** 检查最终 HEAD 的 GitHub Actions 全部平台任务；补足 PLAY-01 multi/dynamic 路线矩阵、V5 全字段差异表，以及其他 SignGET/SignPOST endpoint 的逐项映射。当前本地自动化测试和 CI 不等于红果线上接受；用户最终人工测试前，不发布 v1.0.6。
+**剩余工作：** 检查最终 HEAD 的 GitHub Actions 全部平台任务；补足 PLAY-01 multi/dynamic 路线矩阵、V5 全字段差异表，以及其他 SignGET/SignPOST endpoint 的逐项映射。ShortRank 与 Danmaku 的本地自动化测试和 CI 不等于红果线上接受；用户最终人工测试前，不发布 v1.0.6。
