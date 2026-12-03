@@ -141,8 +141,8 @@ func TestPlaybackCode110001MovesToFreshDevice(t *testing.T) {
 	if err != nil || pb == nil {
 		t.Fatalf("pb = %v err = %v", pb, err)
 	}
-	if s.registers != 2 || s.playbacks < 2 {
-		t.Fatalf("registers=%d playback calls=%d; want a single profile rotation and a successful retry", s.registers, s.playbacks)
+	if s.registers != 2 || s.legacyCalls != 2 {
+		t.Fatalf("registers=%d legacy playback calls=%d; want a single profile rotation and one successful retry", s.registers, s.legacyCalls)
 	}
 	if !strings.Contains(strings.Join(logs.lines, "\n"), "registering a new one") {
 		t.Fatalf("identity rotation not logged: %q", logs.lines)
@@ -158,8 +158,8 @@ func TestPlaybackCode110001RotationIsBounded(t *testing.T) {
 	if !errors.As(err, &code) || code.Code != 110001 {
 		t.Fatalf("err = %v; want final CodeError 110001", err)
 	}
-	if s.registers != 3 || s.playbacks < 3 {
-		t.Fatalf("registers=%d playback calls=%d; want initial profile + 2 configured rotations", s.registers, s.playbacks)
+	if s.registers != 3 || s.legacyCalls != 3 {
+		t.Fatalf("registers=%d legacy playback calls=%d; want initial profile + 2 configured rotations", s.registers, s.legacyCalls)
 	}
 }
 
@@ -169,8 +169,8 @@ func TestPlaybackCode110001DoesNotRotateWhenDisabled(t *testing.T) {
 
 	_, err := client.ResolvePlayback(context.Background(), "7100000000000201", sdk.PlaybackOptions{})
 	var code *sdk.CodeError
-	if !errors.As(err, &code) || code.Code != 110001 || s.registers != 1 || s.playbacks < 1 {
-		t.Fatalf("err=%v registers=%d playback calls=%d; want no rotation", err, s.registers, s.playbacks)
+	if !errors.As(err, &code) || code.Code != 110001 || s.registers != 1 || s.legacyCalls != 1 {
+		t.Fatalf("err=%v registers=%d legacy playback calls=%d; want no rotation", err, s.registers, s.legacyCalls)
 	}
 }
 
