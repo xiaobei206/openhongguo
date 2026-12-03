@@ -178,16 +178,6 @@ func (c *Client) seriesV5Request(ctx context.Context, p *DeviceProfile, path str
 		headers := anonymousHeaders(c, p, ticket, signed)
 		headers["User-Agent"] = protocol.PlaybackUserAgent(c.deviceOf(p))
 		headers["Accept"] = "application/json"
-		headers["x-ss-req-ticket"] = fmt.Sprint(ticket)
-		headers["sdk-version"] = "2"
-		headers["passport-sdk-version"] = "5051452"
-		headers["x-vc-bdturing-sdk-version"] = "4.0.3.cn"
-		if p.StoreRegion != "" {
-			headers["x-tt-store-region"] = p.StoreRegion
-		}
-		if p.StoreRegionSrc != "" {
-			headers["x-tt-store-region-src"] = p.StoreRegionSrc
-		}
 		if c.logger != nil {
 			c.logger.Printf("series request method=POST path=%s host=%s signer=v5 attempt=%d/%d body_bytes=%d",
 				path, strings.TrimPrefix(origin, "https://"), index+1, len(origins), len(body))

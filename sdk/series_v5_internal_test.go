@@ -101,7 +101,7 @@ func assertSeriesV5Request(t *testing.T, req *Request, path string, wantBody []b
 	if got := req.Headers["Content-Type"]; got != "application/json; charset=utf-8" {
 		t.Errorf("Content-Type = %q", got)
 	}
-	for _, key := range []string{"x-khronos", "x-gorgon", "x-argus", "x-ladon", "x-helios", "x-medusa", "x-ss-stub", "x-ss-req-ticket"} {
+	for _, key := range []string{"x-khronos", "x-gorgon", "x-argus", "x-ladon", "x-helios", "x-medusa", "x-ss-stub"} {
 		if req.Headers[key] == "" {
 			t.Errorf("missing V5 detail header %q", key)
 		}
