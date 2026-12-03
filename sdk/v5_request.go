@@ -9,8 +9,8 @@ import (
 
 // v5RequestWithBackup sends a Mobile V5 request to the configured primary API
 // host and, only for the built-in production origin, one configured backup.
-// It signs separately for each host because the endpoint URL is part of V5
-// signing input. Authentication and rate-limit failures never fail over.
+// It creates a fresh ticket and signature for each host rather than
+// replaying signed headers. Authentication and rate-limit failures never fail over.
 func (c *Client) v5RequestWithBackup(ctx context.Context, p *DeviceProfile, method, path string, pairs [][2]string, body []byte) ([]byte, error) {
 	origins := []string{c.apiOrigin}
 	if c.apiOrigin == defaultAPIOrigin {
