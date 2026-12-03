@@ -129,18 +129,19 @@
 | SIGN-03 | 通用 SignGET/SignPOST 对照 sign_v3 | 已新增独立 SignV3GET；目前仅 `/reading/bookapi/search/suggest/v1/` 使用 | 部分吸收，尚未线上验证 | 旧 `/v` 的书城/搜索路径与 Green `/v1/` 不同，不直接替换；逐 endpoint 验证后再扩展 |
 | SIGN-04 | Passport 与 sign_v3 的边界 | openhongguo 现有通用签名路径未按绿果拆出此分类 | 待审计 | 逐项对照账号/历史/收藏/预约接口；当前匿名产品不必然需要全部账号能力 |
 | DEVICE-01 | 设备画像统一 | openhongguo 使用自身匿名 Profile | 需要比较 | 审核 query、UA、Argus、Medusa、ROM 的一致性，不盲目替换默认机型 |
-| PLAY-01 | videotab / single / dynamic / legacy 路线 | Open 当前顺序 `single → multi → videotab → legacy`；Green 1.1.8 起默认 `videotab → single → dynamic → legacy` | 待审计，未盲目改顺序 | 对齐每条路线的 path/body/identity/签名、VideoTab 空 body 哈希和 Host 后再决定 |
+| PLAY-01 | videotab / single / dynamic / legacy 路线 | Open 已调整为 `videotab → single → multi → legacy`；Green 顺序为 `videotab → single → dynamic → legacy` | 已吸收首选路线顺序；multi 路线契约仍不同 | 对齐 Open multi 与 Green dynamic/legacy 的 path/body/identity、VideoTab 空 body 哈希和 Host，并完成 live 验证 |
 | DETAIL-01 | 单集和批量详情 V5 | 已于 2026-12-04 切换 V5 | 已实现代码变更，待实测 | 确认线上详情响应和备用 Host 行为 |
+| RANK-01 | 短剧榜 `/cell/change/v1/` | `ShortRank` 已使用 PlaybackV5Pairs + Mobile V5；旧业务分页字段保留 | 已吸收签名族，query schema 非逐字复制 | 完成线上 V5 GET 接受验证；继续审查 `RankRows`、`RankGroups` 的独立契约 |
 
 ## 7. 后续 openhongguo 开发顺序
 
 本轮之后建议按以下顺序继续，不要把审计和修改混成一次大改：
 
-1. **SIGN-03：** 枚举 openhongguo 所有 `SignGET` / `SignPOST` 调用点，标注 endpoint、method、body、现有签名、对应绿果调用和当前 live contract 状态。
-2. **SIGN-01/02：** 对照两边 V5 签名器的参数、protobuf 字段、风险 flags、nonce 生命周期和 UA/profile；对有差异的地方先写测试。
-3. **DEVICE-01：** 审查注册信息、持久化匿名档案、请求 query 和所有签名头的画像一致性。
-4. **PLAY-01：** 对照各播放路线、优先级、fallback 和失败分类。
-5. 对有证据支持的差异逐项在 openhongguo main 原子提交，补充测试和本记录；全部完成后再判断 v1.0.6 是否具备发布条件。
+1. **SIGN-03：** 继续按确切 endpoint/version 审查通用签名调用；目前只迁移了与 Green 路径完全匹配的 Suggest V1，不外推到旧 `/v` 接口。
+2. **RANK-01：** 验证 ShortRank 的 V5 GET 请求，继续映射 RankRows、RankGroups 和其他榜单接口的请求契约。
+3. **SIGN-01/02 + DEVICE-01：** 完成 V5 全字段、nonce 生命周期、UA/profile、Argus/Medusa 设备画像的一致性审查。
+4. **PLAY-01：** 逐条核对 VideoTab、single、multi/dynamic、legacy 的路径、body、host、回退错误分类及 bodyless signing 输入。
+5. 对有证据支持的差异逐项在 openhongguo main 原子提交；完整 CI 和最终 live / 实机验证完成后再判断 v1.0.6 是否具备发布条件。
 
 每个修复需要记录源 commit、目标文件、改动理由、测试、CI 和 live 验证状态。未经验证的项必须保留为 Open / Pending，不得写成已完成。
 
@@ -229,7 +230,7 @@ Open 的 `ShortRank` 使用同一个 `/reading/bookapi/bookmall/cell/change/v1/`
 
 ### 10.3 V5 与 VideoTab 路由的待验证差异
 
-- Green 当前播放路线顺序：`videotab → single → dynamic → legacy`；Open 当前顺序：`single → multi → videotab → legacy`。Green 在 1.1.8 将 videotab 提升为首选，但 Open 各路线的请求体、接口 path 和播放身份并不完全相同，尚未调整默认优先级。
+- Green 当前播放路线顺序：`videotab → single → dynamic → legacy`；Open 已吸收首选路线顺序，当前为 `videotab → single → multi → legacy`。Open 的 multi 请求与 Green 的 dynamic/legacy 请求 path/body 仍不完全相同，不能宣称路线完全等价。
 - Green `play_video_tab` 调用 `sign_mobile_v5(..., body=None)`，即签名 body hash 为 16 字节零值；Open `resolveVideoTab` 为签名传入空字节切片，得到 MD5(empty)，实际 HTTP 仍然不发送 body。两者的 body hash / Gorgon 输入有差异。Open 源码注释称这是刻意区分，故在获得 live contract 证据前不改变。
 - Open `PathPlaybackSingle` 当前默认 `device_level=3`，Green 默认 single route 配置为 1；Green single route 的 payload 与 Open 的 `PlaybackSingleBodyFor` 也存在字段差异。不能只抄 Green 的路由顺序而不一并审查 body 和身份生命周期。
 - Open V5 与 Green Mobile V5 共用相同的主要 V5 magic/key、process nonce 形态、零风险 flags 和 profile 驱动的设备子消息；仍需继续对照随机数消费顺序、请求 UA、完整 query 顺序及 bodyless GET 行为。
@@ -243,8 +244,9 @@ Open 的 `ShortRank` 使用同一个 `/reading/bookapi/bookmall/cell/change/v1/`
 - `internal/protocol/playback_v5.go` / `playback_v5_test.go`（ShortRank V5 参数构造）
 - `sdk/catalog.go`（Suggest V3）
 - `sdk/rank.go`（ShortRank V5）
-- `sdk/catalog_test.go`（V3 Suggest 与 V5 ShortRank wire assertions）
+- `sdk/catalog_test.go`（V3 Suggest、V5 ShortRank 和 VideoTab route-order wire assertions）
+- `sdk/media.go`（VideoTab 首选，single/multi/legacy 保留回退）
 
-本节对应代码工作从 commit `038a823b529a2a5a953a54906a6864b146367173` 开始，经 endpoint mapping 收窄和 V5 rank 适配，当前 main 的最终代码 SHA 需以 GitHub 最新 HEAD 为准。上游依据仍为本文件前述 Green 1.1.7–1.1.10 的固定 commit。
+本节对应代码工作从 commit `038a823b529a2a5a953a54906a6864b146367173` 开始，经 endpoint mapping 收窄、ShortRank V5 适配和 VideoTab 优先级调整，相关代码提交包括 `4925d6eb1388dffd30c33194f74e0eb64abf6f1d`、`dab0e95e6cf6a76c1e644f05b9b87aab5527eba3`、`7019d6df5bc45b9fda1aabf32abd9e6fc1d03121`。文档提交前的代码 HEAD 是 `7019d6df5bc45b9fda1aabf32abd9e6fc1d03121`；后续文档本身的 SHA 另计。上游依据仍为本文件前述 Green 1.1.7–1.1.10 的固定 commit。
 
-**剩余工作：** 检查当前 HEAD 的 GitHub Actions 全部平台任务；随后补足 PLAY-01 路线矩阵、V5 全字段差异表，以及其他 SignGET/SignPOST endpoint 的逐项映射。Suggest V3 和 ShortRank V5 的本地自动化测试通过不能代替红果线上接受验证。
+**剩余工作：** 检查最终 HEAD 的 GitHub Actions 全部平台任务；补足 PLAY-01 multi/dynamic 路线矩阵、V5 全字段差异表，以及其他 SignGET/SignPOST endpoint 的逐项映射。当前本地自动化测试和 CI 不等于红果线上接受；用户最终人工测试前，不发布 v1.0.6。
