@@ -65,13 +65,14 @@ func (c *Client) ResolvePlayback(ctx context.Context, episodeID string, opts Pla
 		// the existing single, multi-model and legacy fallbacks.
 		tabRaw, tabErr := c.resolveVideoTab(ctx, p, episodeID)
 		if tabErr == nil && len(tabRaw) > 0 {
-			playback, tabErr = c.parsePlaybackWithFallback(ctx, p, tabRaw, episodeID)
-			if tabErr == nil {
-				if playback.Protected {
-					return playback, ErrDRMProtected
+			videoTabPlayback, parseErr := c.parsePlaybackWithFallback(ctx, p, tabRaw, episodeID)
+			if parseErr == nil {
+				if videoTabPlayback.Protected {
+					return videoTabPlayback, ErrDRMProtected
 				}
-				return playback, nil
+				return videoTabPlayback, nil
 			}
+			tabErr = parseErr
 		}
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return nil, ctxErr
