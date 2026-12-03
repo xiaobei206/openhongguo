@@ -287,8 +287,14 @@ func (c *Client) ShortRank(ctx context.Context, q ShortRankQuery) (*model.ShortR
 			return nil, err
 		}
 		ticket := c.clock().UnixMilli()
-		rawQuery, headers := sign.SignGET(protocol.SignedShortRankPairs(c.identity(p), content, board, cur), ticket, p.DeviceID, protocol.VersionName, nil)
-		raw, _, err := c.doRaw(ctx, "GET", c.apiOrigin+protocol.PathRankCells+"?"+rawQuery, anonymousHeaders(c, p, ticket, headers), nil)
+		rawQuery, headers, err := c.playbackSigner.Sign(protocol.PlaybackShortRankPairs(c.identity(p), content, board, cur), ticket, nil, nil)
+		if err != nil {
+			return nil, err
+		}
+		headers = anonymousHeaders(c, p, ticket, headers)
+		headers["User-Agent"] = protocol.PlaybackUserAgent(c.deviceOf(p))
+		headers["Accept"] = "application/json"
+		raw, _, err := c.doRaw(ctx, "GET", c.apiOrigin+protocol.PathRankCells+"?"+rawQuery, headers, nil)
 		if err != nil {
 			return nil, err
 		}

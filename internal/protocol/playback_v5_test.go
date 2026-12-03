@@ -145,3 +145,52 @@ func TestPlaybackV5PairsUseROMVersionAndNativeUserAgent(t *testing.T) {
 		t.Fatalf("playback User-Agent does not match native app: %q", ua)
 	}
 }
+
+
+func TestPlaybackShortRankPairsUseV5ProfileAndKeepCursor(t *testing.T) {
+	device := model.DefaultDevice
+	id := SearchIdentity{
+		DeviceID: "device-id", InstallID: "install-id", CDID: "cdid",
+		Device: device, KlinkEGDI: "server-egdi",
+	}
+	cursor := ShortCursor{
+		Offset: 20, Session: "rank-session",
+		Seen: []string{"7100000000000101", "7100000000000102"},
+	}
+	pairs := PlaybackShortRankPairs(id, "human", "human_hot_play", cursor)
+	values := make(map[string][]string)
+	for _, pair := range pairs {
+		values[pair[0]] = append(values[pair[0]], pair[1])
+	}
+	for key, want := range map[string]string{
+		"version_code": "74332",
+		"version_name": "7.4.3.32",
+		"device_id": "device-id",
+		"iid": "install-id",
+		"cdid": "cdid",
+		"rom_version": device.PlaybackROMVersion(),
+		"klink_egdi": "server-egdi",
+		"cell_id": ShortRankCell,
+		"tab_type": "26",
+		"selected_items": "human",
+		"sub_selected_items": "human_hot_play",
+		"offset": "20",
+		"limit": "0",
+		"client_req_type": "2",
+		"client_template": "2",
+		"unlimited_selector_change_type": "2",
+		"filter_ids": "7100000000000101,7100000000000102",
+		"session_id": "rank-session",
+		"user_is_login": "0",
+	} {
+		if got := values[key]; len(got) != 1 || got[0] != want {
+			t.Errorf("%s = %v, want %q", key, got, want)
+		}
+	}
+	if len(values["_rticket"]) != 1 || values["_rticket"][0] != "" {
+		t.Fatalf("_rticket placeholder = %v", values["_rticket"])
+	}
+	if len(values["device_id"]) != 1 || len(values["iid"]) != 1 {
+		t.Fatalf("duplicate device identity fields: %#v", values)
+	}
+}

@@ -1071,8 +1071,31 @@ func TestShortFilterUsesDistributionOriginAndPages(t *testing.T) {
 	}
 }
 
+func assertV5GETHeaders(t *testing.T, headers http.Header) {
+	t.Helper()
+	argus, err := base64.StdEncoding.DecodeString(headers.Get("x-argus"))
+	if err != nil || len(argus) < 18 || argus[0] != 0xf2 || argus[1] != 0x81 || (len(argus)-2)%16 != 0 {
+		t.Fatalf("invalid V5 GET Argus envelope: len=%d err=%v", len(argus), err)
+	}
+	ladon, err := base64.StdEncoding.DecodeString(headers.Get("x-ladon"))
+	if err != nil || len(ladon) < 20 {
+		t.Fatalf("invalid V5 GET Ladon envelope: len=%d err=%v", len(ladon), err)
+	}
+	gorgon := headers.Get("x-gorgon")
+	if len(gorgon) != 52 || gorgon[:4] != "8404" || gorgon[8:12] != "0000" {
+		t.Fatalf("invalid V5 GET Gorgon: %q", gorgon)
+	}
+	if headers.Get("x-medusa") == "" || headers.Get("x-helios") == "" {
+		t.Fatal("V5 GET security headers missing")
+	}
+	if headers.Get("Content-Type") != "" || headers.Get("x-ss-stub") != "" || headers.Get("Content-Encoding") != "" {
+		t.Fatal("bodyless V5 GET contains body-only headers")
+	}
+}
+
 func TestShortRankSelectsBoardAndPages(t *testing.T) {
 	var queries []url.Values
+	var requestHeaders []http.Header
 	client, _ := testClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
@@ -1081,6 +1104,7 @@ func TestShortRankSelectsBoardAndPages(t *testing.T) {
 		case protocol.PathRankCells:
 			q, _ := url.ParseQuery(r.URL.RawQuery)
 			queries = append(queries, q)
+			requestHeaders = append(requestHeaders, r.Header.Clone())
 			_, _ = w.Write(fixture(t, "short-rank.json"))
 		default:
 			http.NotFound(w, r)
@@ -1092,6 +1116,11 @@ func TestShortRankSelectsBoardAndPages(t *testing.T) {
 		t.Fatal(err)
 	}
 	q := queries[0]
+	if q.Get("version_code") != "74332" || q.Get("version_name") != "7.4.3.32" ||
+		q.Get("rom_version") != model.DefaultDevice.PlaybackROMVersion() {
+		t.Fatalf("ShortRank did not use the V5 device profile: %v", q)
+	}
+	assertV5GETHeaders(t, requestHeaders[0])
 	for key, want := range map[string]string{
 		"cell_id": protocol.ShortRankCell, "tab_type": "26", "selected_items": "human",
 		"sub_selected_items": "human_hot_play", "offset": "0", "unlimited_selector_change_type": "1",

@@ -217,3 +217,37 @@ func gzipPlaybackBody(body []byte) ([]byte, error) {
 	}
 	return output.Bytes(), nil
 }
+
+
+// PlaybackShortRankPairs builds a short-drama ranking query on the mobile V5
+// device profile. The short-rank cell/change endpoint is configured as V5 by
+// the current upstream implementation; keep its business query fields while
+// replacing the legacy catalogue identity with the playback profile.
+func PlaybackShortRankPairs(id SearchIdentity, content, list string, cur ShortCursor) [][2]string {
+	change := "1"
+	if cur.Offset > 0 {
+		change = "2"
+	}
+	pairs := append(PlaybackV5Pairs(id),
+		[2]string{"cell_id", ShortRankCell},
+		[2]string{"tab_type", "26"},
+		[2]string{"selected_items", content},
+	)
+	if list != "" {
+		pairs = append(pairs, [2]string{"sub_selected_items", list})
+	}
+	pairs = append(pairs,
+		[2]string{"offset", strconv.Itoa(cur.Offset)},
+		[2]string{"limit", "0"},
+		[2]string{"client_req_type", "2"},
+		[2]string{"client_template", "2"},
+		[2]string{"unlimited_selector_change_type", change},
+	)
+	if len(cur.Seen) > 0 && content != ShortRankActors {
+		pairs = append(pairs, [2]string{"filter_ids", strings.Join(cur.Seen, ",")})
+	}
+	if cur.Session != "" {
+		pairs = append(pairs, [2]string{"session_id", cur.Session})
+	}
+	return append(pairs, [2]string{"user_is_login", "0"})
+}
