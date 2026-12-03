@@ -1,0 +1,59 @@
+name: sync missing release notes
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - bindings/flutter/CHANGELOG.md
+      - .github/workflows/sync-release-notes.yml
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Fill in releases that only link to themselves
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r tag; do
+            [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
+            version="${tag#v}"
+            existing_file="$(mktemp)"
+            notes_file="$(mktemp)"
+            trap 'rm -f "$existing_file" "$notes_file"' EXIT
+
+            gh release view "$tag" --json body --jq '.body // ""' > "$existing_file"
+            if ! grep -q '的发布说明' "$existing_file"; then
+              rm -f "$existing_file" "$notes_file"
+              trap - EXIT
+              continue
+            fi
+
+            awk -v version="$version" '
+              $0 == "## " version { found=1; next }
+              found && /^## / { exit }
+              found { print }
+            ' bindings/flutter/CHANGELOG.md | sed '/./,$!d' > "$notes_file"
+
+            if ! grep -q '[^[:space:]]' "$notes_file"; then
+              echo "::error::No release notes found for $tag in bindings/flutter/CHANGELOG.md"
+              exit 1
+            fi
+
+            full_changelog="$(grep -E '^\*\*Full Changelog\*\*:' "$existing_file" | tail -n 1 || true)"
+            if [[ -n "$full_changelog" ]]; then
+              printf '\n\n%s\n' "$full_changelog" >> "$notes_file"
+            fi
+
+            gh release edit "$tag" --notes-file "$notes_file"
+            echo "::notice::Updated missing release notes for $tag"
+            rm -f "$existing_file" "$notes_file"
+            trap - EXIT
+          done < <(gh release list --limit 100 --json tagName --jq '.[].tagName')

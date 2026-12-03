@@ -1,6 +1,9 @@
 ## 1.0.5
 
-- 见 [v1.0.5 的发布说明](https://github.com/xiaobei206/openhongguo/releases/tag/v1.0.5)。
+- Serialize lazy anonymous-profile initialization so concurrent first requests share one registration instead of racing to overwrite the persisted profile.
+- Make manual and automatic profile replacement failure-safe: if registering or saving a replacement profile fails, restore the previous usable profile rather than leaving storage empty or broken.
+- Preserve the existing bounded recovery behavior controlled by `deviceResets`, including playback-only handling of business code `110001`.
+- Add regression coverage for failed manual reset preserving the previous profile and for the profile-loading/reset synchronization.
 
 ## 1.0.4
 
@@ -33,7 +36,11 @@
 
 ## 1.0.0
 
-- 见 [v1.0.0 的发布说明](https://github.com/xiaobei206/openhongguo/releases/tag/v1.0.0)。
+- Establish the first independently maintained v1.0 release line for this repository. This tag is the fork's own baseline and does not correspond to, or follow, the upstream project's release numbering.
+- Ship the shared Go SDK core and bindings for Node.js, Android/Kotlin, Swift (iOS/macOS), React Native, and Flutter, together with the `ohg` command-line tool.
+- Provide anonymous catalogue discovery and search, series and episode details, playback resolution, danmaku, and content-key APIs, with typed errors, pagination, retry/timeout controls, and configurable anonymous-profile storage.
+- Publish this repository's platform assets through GitHub Releases, including the Android AAR, Swift XCFramework, native binding libraries, CLI archives, and SHA-256 checksums.
+- Upgrade guidance: point Swift Package Manager clients to `https://github.com/xiaobei206/openhongguo` and use the Android AAR attached to this repository's Release. Go clients retain the existing `github.com/beilunyang/openhongguo` import path; use a `replace` directive to select this fork's release. Third-party package registries remain separate and are not automatically updated by this GitHub Release.
 
 ## 0.4.0
 
