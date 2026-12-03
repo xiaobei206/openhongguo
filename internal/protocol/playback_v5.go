@@ -219,7 +219,6 @@ func gzipPlaybackBody(body []byte) ([]byte, error) {
 	return output.Bytes(), nil
 }
 
-
 // PlaybackShortRankPairs builds a short-drama ranking query on the mobile V5
 // device profile. The short-rank cell/change endpoint is configured as V5 by
 // the current upstream implementation; keep its business query fields while

@@ -146,7 +146,6 @@ func TestPlaybackV5PairsUseROMVersionAndNativeUserAgent(t *testing.T) {
 	}
 }
 
-
 func TestPlaybackShortRankPairsUseV5ProfileAndKeepCursor(t *testing.T) {
 	device := model.DefaultDevice
 	id := SearchIdentity{
@@ -163,25 +162,25 @@ func TestPlaybackShortRankPairsUseV5ProfileAndKeepCursor(t *testing.T) {
 		values[pair[0]] = append(values[pair[0]], pair[1])
 	}
 	for key, want := range map[string]string{
-		"version_code": "74332",
-		"version_name": "7.4.3.32",
-		"device_id": "device-id",
-		"iid": "install-id",
-		"cdid": "cdid",
-		"rom_version": device.PlaybackROMVersion(),
-		"klink_egdi": "server-egdi",
-		"cell_id": ShortRankCell,
-		"tab_type": "26",
-		"selected_items": "human",
-		"sub_selected_items": "human_hot_play",
-		"offset": "20",
-		"limit": "0",
-		"client_req_type": "2",
-		"client_template": "2",
+		"version_code":                   "74332",
+		"version_name":                   "7.4.3.32",
+		"device_id":                      "device-id",
+		"iid":                            "install-id",
+		"cdid":                           "cdid",
+		"rom_version":                    device.PlaybackROMVersion(),
+		"klink_egdi":                     "server-egdi",
+		"cell_id":                        ShortRankCell,
+		"tab_type":                       "26",
+		"selected_items":                 "human",
+		"sub_selected_items":             "human_hot_play",
+		"offset":                         "20",
+		"limit":                          "0",
+		"client_req_type":                "2",
+		"client_template":                "2",
 		"unlimited_selector_change_type": "2",
-		"filter_ids": "7100000000000101,7100000000000102",
-		"session_id": "rank-session",
-		"user_is_login": "0",
+		"filter_ids":                     "7100000000000101,7100000000000102",
+		"session_id":                     "rank-session",
+		"user_is_login":                  "0",
 	} {
 		if got := values[key]; len(got) != 1 || got[0] != want {
 			t.Errorf("%s = %v, want %q", key, got, want)
