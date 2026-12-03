@@ -257,3 +257,38 @@ Open 的 `ShortRank` 使用同一个 `/reading/bookapi/bookmall/cell/change/v1/`
 本节对应代码工作从 commit `038a823b529a2a5a953a54906a6864b146367173` 开始，经 endpoint mapping 收窄、ShortRank V5 适配和 VideoTab 优先级调整，相关代码提交包括 `4925d6eb1388dffd30c33194f74e0eb64abf6f1d`、`dab0e95e6cf6a76c1e644f05b9b87aab5527eba3`、`7019d6df5bc45b9fda1aabf32abd9e6fc1d03121`。文档提交前的代码 HEAD 是 `7019d6df5bc45b9fda1aabf32abd9e6fc1d03121`；后续文档本身的 SHA 另计。上游依据仍为本文件前述 Green 1.1.7–1.1.10 的固定 commit。
 
 **剩余工作：** 检查最终 HEAD 的 GitHub Actions 全部平台任务；补足 PLAY-01 multi/dynamic 路线矩阵、V5 全字段差异表，以及其他 SignGET/SignPOST endpoint 的逐项映射。ShortRank 与 Danmaku 的本地自动化测试和 CI 不等于红果线上接受；用户最终人工测试前，不发布 v1.0.6。
+
+
+## 11. Openhongguo endpoint 签名调用清单（2026-12-04）
+
+本清单按 Open 当前 main 的 SDK 调用点梳理。它用于以后新 Core 重新映射接口，不把功能名称相似误当作相同协议。Green 证据以 1.1.10 源码为主；“未找到同路径”只代表当前检查的 Green Core 配置/直接调用里没有匹配证据，不代表服务端永远不支持该接口。
+
+| Open 操作 | Open endpoint / method | Open 当前签名 | Green 对应证据 | 当前决定 |
+|---|---|---|---|---|
+| Discover 首屏 | `/reading/bookapi/bookmall/tab/v` GET | 通用 SignGET | Feed 直接调用为 `/reading/bookapi/bookmall/tab/v1/` sign_v3 | 保留；路径版本不同 |
+| Discover 翻页 | `/reading/bookapi/bookmall/cell/change/v` GET | 通用 SignGET | Feed 直接调用为 `/reading/bookapi/bookmall/cell/change/v1/` sign_v3 | 保留；路径版本不同 |
+| Search 主搜索 | `/reading/bookapi/search/tab/v` GET | 通用 SignGET | `Content::app_search` 对 `/search/tab/v1/` 使用 sign_v3；配置表另有 search_tab V5 项 | 保留；路径和配置调用路径存在差异，不能只凭功能名称迁移 |
+| Suggest 联想 | `/reading/bookapi/search/suggest/v1/` GET | SignV3GET | `Content::app_suggest` 直接调用使用 sign_v3；配置表同一路径另标 v5 | 已采用高层 suggest() 的 sign_v3 路径；配置化通道冲突仍需 live 验证 |
+| ShortRank 短剧榜 | `/reading/bookapi/bookmall/cell/change/v1/` GET，`tab_type=26` | Mobile V5 | Green rank 配置 `sign=v5`，同一路径、同一 tab_type | 已迁移 Mobile V5 |
+| RankRows 经典榜单 | `/reading/bookapi/bookmall/cell/change/v1/` GET，`tab_type=11` | 通用 SignGET | Green rank 配置为 V5，但当前配置的业务形态是 `tab_type=26` | 暂缓；同 path 不足以证明同一请求契约 |
+| RankGroups 经典分类 | `/reading/bookapi/bookmall/tab/v` GET | 通用 SignGET | Green feed 对应 `/bookmall/tab/v1/` sign_v3 | 保留；路径版本不同 |
+| Danmaku 弹幕列表 | `/novel/commentapi/comment/list/{ep}/v1/` POST JSON | Mobile V5 | Green `danmaku_list` 配置同一路径、POST、V5，基础 body 字段一致 | 已迁移 Mobile V5；保留 Open 分页扩展字段 |
+| CategoryFront 分类页 | `/reading/bookapi/new_category/front/v1/` GET | 通用 SignGET | 当前 Green 默认配置中未找到同一 endpoint 的明确调用 | 暂缓；需要独立协议证据 |
+| CategoryLanding 分类落地页 | `/reading/bookapi/new_category/landing/v1/` GET | 通用 SignGET | 当前 Green 默认配置中未找到同一 endpoint 的明确调用 | 暂缓 |
+| SearchCues 搜索占位提示 | `/reading/bookapi/search/cue/v1/` GET | 通用 SignGET | 当前 Green 默认配置中未找到同一 endpoint 的明确调用 | 暂缓 |
+| HotSearch 搜索热榜 | `/reading/bookapi/plan/v1/` GET | 通用 SignGET | Green 当前已检查源码中未找到同 path 的签名映射 | 暂缓 |
+| NewReleases 新剧预约列表 | `/reading/user/subscribe/list/v1/` GET（Open apiOrigin） | 通用 SignGET | Green `Account::reservations` 使用同 path，但 host 为 `reading.snssdk.com`，query 为 online reservation 结构，并走 sign_v3 | 暂缓；host 与 query 语义不同，不直接套用 |
+| Person 用户资料 | `/reading/user/profile/get/v1/` GET | 通用 SignGET | Green `Account::profile` 使用 `/reading/user/info/v1/` 普通 get | 不同 endpoint，保留 |
+| Person 用户作品 | `/novel/commentapi/user/profile/{id}/v1` POST JSON | 通用 SignPOST | 当前 Green 默认配置中未找到同路径同 body 的明确调用 | 暂缓 |
+| Album 专辑详情 | `/novel/player/album_detail/v1/` POST JSON | 通用 SignPOST | Green `album_videos` 是 `/api/novel/origin/album/get_video_list/v1/` V5，非同一路径 | 不同 endpoint，保留待审计 |
+| Plan 推荐 / 系列季 | `/reading/bookapi/plan/v1/` GET | 通用 SignGET | 当前 Green 默认配置中未找到同路径同 query 的明确调用 | 暂缓 |
+| ShortFilter 筛选页 | `/reading/distribution/category/landpage/v1/` POST JSON | 通用 SignPOST | 当前 Green 默认配置中未找到同路径同 body 的明确调用 | 暂缓 |
+| Detail 单集/批量详情 | `/novel/player/video_detail/v1/`、`/multi_video_detail/player/v1` POST JSON | Mobile V5；窄范围 legacy fallback | Green detail / detail_batch 均配置 V5 | 已迁移 V5 |
+| Playback 播放模型 | single / multi / video_tab / legacy | 各路线按其既有签名实现 | Green 1.1.8 起 videotab 优先；路线策略与签名协议分开 | 已将 VideoTab 提为首选；multi/dynamic 的完整契约仍待逐字段比较 |
+
+### 11.1 本清单的解释规则
+
+- **同 path + 同 method + 同请求体形态 + 同调用链**，才是强吸收依据；如果其中任何一项不同，先留在 Pending。
+- Green 的 `default_api_configs` 和其高层 `Account::signed` / `call_dynamic_api` 可能提供同路径的不同执行通道（例如 search_suggest）。应把冲突作为发现记录，不能擅自选取对自己有利的一种说法。
+- 路由策略和签名机制必须分列：VideoTab 优先是路线策略；V5/sign_v3/Passport 是签名协议。
+- 当前已迁移的 Suggest、ShortRank、Danmaku 仍须通过完整 CI 和后续真实服务/客户端测试；自动化回归只证明代码契约与本地行为，不证明上游一定接受。
