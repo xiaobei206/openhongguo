@@ -36,6 +36,7 @@ SDK 用匿名设备发送所有请求，不需要登录。Go 以外的 SDK 都�
 | [Go 包文档](https://pkg.go.dev/github.com/beilunyang/openhongguo/sdk) | Go SDK 的完整 API |
 | [命令行文档](docs/cli.md) | 命令行工具 openhongguo-cli（命令 `ohg`）的用法 |
 | [开发说明](docs/development.md) | 接口契约检查和持续集成 |
+| [LVGUO 上游技术成果审计](docs/lvguo-core-absorption-2026-12-04.md) | 绿果协议/签名/设备画像/播放路线差异，以及未来 Core 迁移交接 |
 | [发布手册](docs/release.md) | 发布新版本的步骤 |
 
 ## 安装
