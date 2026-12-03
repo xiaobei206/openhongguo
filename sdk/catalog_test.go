@@ -475,14 +475,25 @@ func assertAnonymousWire(t *testing.T, seen []captured) {
 			}
 		case protocol.PathSeries:
 			detailed = true
-			if !strings.HasPrefix(hit.RawQuery, "iid=") || strings.Contains(hit.RawQuery, " ") {
-				t.Fatal("series query was re-encoded")
+			if !strings.HasPrefix(hit.RawQuery, "device_platform=android&os=android&ssmix=a&_rticket=") || strings.Contains(hit.RawQuery, " ") {
+				t.Fatal("series V5 query order or encoding changed")
+			}
+			q, err := url.ParseQuery(hit.RawQuery)
+			if err != nil {
+				t.Fatalf("series V5 query is invalid: %v", err)
+			}
+			if q.Get("version_code") != "74332" || q.Get("version_name") != "7.4.3.32" ||
+				q.Get("device_id") != "7100000000000001" || q.Get("iid") != "7100000000000002" ||
+				q.Get("rom_version") != model.DefaultDevice.PlaybackROMVersion() {
+				t.Fatalf("series V5 query lost playback profile: %s", hit.RawQuery)
 			}
 			if !strings.Contains(hit.Body, `"series_id":"7100000000000101"`) {
 				t.Fatalf("series body = %s", hit.Body)
 			}
-			if hit.Header.Get("x-gorgon") == "" || hit.Header.Get("x-ss-stub") == "" {
-				t.Fatal("series signature missing")
+			if hit.Header.Get("x-gorgon") == "" || hit.Header.Get("x-ss-stub") == "" ||
+				hit.Header.Get("x-medusa") == "" || hit.Header.Get("x-helios") == "" ||
+				hit.Header.Get("x-argus") == "" || hit.Header.Get("x-ladon") == "" {
+				t.Fatal("series V5 security headers missing")
 			}
 		case "/service/2/app_alert_check/":
 			if hit.Method != http.MethodGet {
