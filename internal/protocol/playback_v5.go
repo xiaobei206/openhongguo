@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/beilunyang/openhongguo/sdk/model"
 )
