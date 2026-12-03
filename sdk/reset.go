@@ -27,10 +27,9 @@ func (r *deviceResetter) generation() uint64 {
 type freshDeviceKey struct{}
 
 // withFreshDevice 执行 call；call 因设备失效失败时，换一台新的匿名设备重新执行，
-// 最多 c.deviceResets 次。设备被拒（ErrDeviceRejected）在任何读取上都换设备；
-// 空结果（ErrAnonymousLimited）只在 playback 为 true 时换设备，
-// 因为只有播放接口确定会对用过的设备返回空结果（2026-10-29 起），
-// 其他读取返回空结果可能只是没有内容。
+// 最多 c.deviceResets 次。设备被明确拒绝（ErrDeviceRejected）在任何读取上都换设备；
+// 播放接口的空响应（ErrAnonymousLimited）和业务码 110001（未知异常/位置异常）
+// 也会触发更换身份。110001 只在播放接口处理，避免把其他业务接口的同码错误误判为设备风控。
 func withFreshDevice[T any](ctx context.Context, c *Client, playback bool, call func(context.Context) (T, error)) (T, error) {
 	if c.deviceResets <= 0 || ctx.Value(freshDeviceKey{}) != nil {
 		return call(ctx)
@@ -52,7 +51,18 @@ func needsFreshDevice(err error, playback bool) bool {
 	if errors.Is(err, ErrDeviceRejected) {
 		return true
 	}
-	return playback && errors.Is(err, ErrAnonymousLimited)
+	if !playback {
+		return false
+	}
+	if errors.Is(err, ErrAnonymousLimited) {
+		return true
+	}
+	// Observed playback APIs can refuse an otherwise valid anonymous profile
+	// with HTTP 200 and business code 110001 ("未知异常"/"unknown error").
+	// Replaying the same request with the same iid/device_id does not clear it;
+	// a newly registered profile does. Keep this interpretation playback-only.
+	var code *CodeError
+	return errors.As(err, &code) && code.Code == 110001
 }
 
 // resetFrom 在设备仍是第 gen 代时换一台新设备；已经换过就什么都不做。
@@ -76,8 +86,8 @@ func (c *Client) resetFrom(ctx context.Context, gen uint64, cause error) error {
 }
 
 // ResetDevice 丢弃当前匿名设备，并注册一台新设备。
-// Options.DeviceResets 开启时（默认），客户端遇到设备被拒或播放返回空结果会自己调用它，
-// 调用方通常不需要再手动调用。
+// Options.DeviceResets 开启时（默认），客户端遇到明确设备拒绝，或播放接口返回空响应/110001
+// 时会自动调用它；调用方通常不需要再手动调用。
 func (c *Client) ResetDevice(ctx context.Context) error {
 	c.resetter.mu.Lock()
 	defer c.resetter.mu.Unlock()

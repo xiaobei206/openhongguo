@@ -17,19 +17,20 @@ import (
 	"github.com/beilunyang/openhongguo/sdk"
 )
 
-// devicePerRequest 模拟 2026-10-29 起的服务端：前 emptyFor 台设备的播放请求返回空结果，
-// 前 rejectFor 台设备的搜索请求报设备被拒。
+// devicePerRequest 模拟服务端对指定匿名档案返回空结果、明确设备拒绝或 110001。
 type devicePerRequest struct {
-	mu            sync.Mutex
-	registers     int
-	playbacks     int
-	singleCalls   int
-	multiCalls    int
-	videoTabCalls int
-	legacyCalls   int
-	emptyFor      int
-	rejectFor     int
-	searchErr     bool
+	mu                sync.Mutex
+	registers         int
+	playbacks         int
+	singleCalls       int
+	multiCalls        int
+	videoTabCalls     int
+	legacyCalls       int
+	emptyFor          int
+	rejectFor         int
+	rejectPlaybackFor int
+	rejectSearchCode  bool
+	searchErr         bool
 }
 
 func (s *devicePerRequest) handler(t *testing.T) http.Handler {
@@ -54,6 +55,10 @@ func (s *devicePerRequest) handler(t *testing.T) http.Handler {
 			} else {
 				s.legacyCalls++
 			}
+			if s.registers <= s.rejectPlaybackFor {
+				_, _ = w.Write([]byte(`{"code":110001,"message":"未知异常"}`))
+				return
+			}
 			if s.registers <= s.emptyFor {
 				return
 			}
@@ -66,6 +71,10 @@ func (s *devicePerRequest) handler(t *testing.T) http.Handler {
 			http.NotFound(w, r)
 		case protocol.PathSearch:
 			if s.searchErr {
+				return
+			}
+			if s.rejectSearchCode {
+				_, _ = w.Write([]byte(`{"code":110001,"message":"未知异常"}`))
 				return
 			}
 			if s.registers <= s.rejectFor {
@@ -121,6 +130,58 @@ func TestEmptyPlaybackMovesToFreshDevice(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(logs.lines, "\n"), "registering a new one") {
 		t.Fatalf("reset not logged: %q", logs.lines)
+	}
+}
+
+func TestPlaybackCode110001MovesToFreshDevice(t *testing.T) {
+	s := &devicePerRequest{rejectPlaybackFor: 1}
+	client, logs := resetClient(t, s.handler(t), nil)
+
+	pb, err := client.ResolvePlayback(context.Background(), "7100000000000201", sdk.PlaybackOptions{})
+	if err != nil || pb == nil {
+		t.Fatalf("pb = %v err = %v", pb, err)
+	}
+	if s.registers != 2 || s.legacyCalls != 2 {
+		t.Fatalf("registers=%d legacy playback calls=%d; want a single profile rotation and one successful retry", s.registers, s.legacyCalls)
+	}
+	if !strings.Contains(strings.Join(logs.lines, "\n"), "registering a new one") {
+		t.Fatalf("identity rotation not logged: %q", logs.lines)
+	}
+}
+
+func TestPlaybackCode110001RotationIsBounded(t *testing.T) {
+	s := &devicePerRequest{rejectPlaybackFor: 99}
+	client, _ := resetClient(t, s.handler(t), nil)
+
+	_, err := client.ResolvePlayback(context.Background(), "7100000000000201", sdk.PlaybackOptions{})
+	var code *sdk.CodeError
+	if !errors.As(err, &code) || code.Code != 110001 {
+		t.Fatalf("err = %v; want final CodeError 110001", err)
+	}
+	if s.registers != 3 || s.legacyCalls != 3 {
+		t.Fatalf("registers=%d legacy playback calls=%d; want initial profile + 2 configured rotations", s.registers, s.legacyCalls)
+	}
+}
+
+func TestPlaybackCode110001DoesNotRotateWhenDisabled(t *testing.T) {
+	s := &devicePerRequest{rejectPlaybackFor: 99}
+	client, _ := resetClient(t, s.handler(t), sdk.Int(0))
+
+	_, err := client.ResolvePlayback(context.Background(), "7100000000000201", sdk.PlaybackOptions{})
+	var code *sdk.CodeError
+	if !errors.As(err, &code) || code.Code != 110001 || s.registers != 1 || s.legacyCalls != 1 {
+		t.Fatalf("err=%v registers=%d legacy playback calls=%d; want no rotation", err, s.registers, s.legacyCalls)
+	}
+}
+
+func TestCode110001OutsidePlaybackDoesNotRotateIdentity(t *testing.T) {
+	s := &devicePerRequest{rejectSearchCode: true}
+	client, _ := resetClient(t, s.handler(t), nil)
+
+	_, err := client.Search(context.Background(), "短剧", sdk.SearchOptions{})
+	var code *sdk.CodeError
+	if !errors.As(err, &code) || code.Code != 110001 || s.registers != 1 {
+		t.Fatalf("err=%v registers=%d; want same identity for non-playback business errors", err, s.registers)
 	}
 }
 
