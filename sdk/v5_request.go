@@ -3,6 +3,8 @@ package sdk
 import (
 	"context"
 	"strings"
+
+	"github.com/beilunyang/openhongguo/internal/protocol"
 )
 
 // v5RequestWithBackup sends a Mobile V5 request to the configured primary API
