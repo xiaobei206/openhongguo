@@ -3,6 +3,7 @@ package sdk
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 )
 
@@ -102,9 +103,42 @@ func (c *Client) resetDevice(ctx context.Context) error {
 	if c.profileStore == nil {
 		return ErrInvalidOptions
 	}
+
+	// Serialize the entire replacement with ordinary guest loads so no request
+	// can observe a half-cleared profile or race the new registration.
+	c.guestMu.Lock()
+	defer c.guestMu.Unlock()
+
+	previous, err := c.profileStore.Load(ctx)
+	if err != nil && !errors.Is(err, ErrProfileNotFound) {
+		return err
+	}
+	previous = cloneDeviceProfile(previous)
+
 	if err := c.profileStore.Reset(ctx); err != nil {
 		return err
 	}
-	_, err := c.ensureGuest(ctx)
-	return err
+	if _, err := c.loadOrRegisterLocked(ctx, false); err != nil {
+		// Registration or persistence failed. Restore the last known usable
+		// identity rather than leaving the app with an empty/broken profile.
+		if previous != nil {
+			if restoreErr := c.profileStore.Save(ctx, previous); restoreErr != nil {
+				return errors.Join(err, fmt.Errorf("restore previous anonymous profile: %w", restoreErr))
+			}
+		}
+		return err
+	}
+	return nil
+}
+
+func cloneDeviceProfile(profile *DeviceProfile) *DeviceProfile {
+	if profile == nil {
+		return nil
+	}
+	clone := *profile
+	if profile.Device != nil {
+		device := *profile.Device
+		clone.Device = &device
+	}
+	return &clone
 }
