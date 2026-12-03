@@ -14,7 +14,7 @@ import (
 func (c *Client) v5RequestWithBackup(ctx context.Context, p *DeviceProfile, method, path string, pairs [][2]string, body []byte) ([]byte, error) {
 	origins := []string{c.apiOrigin}
 	if c.apiOrigin == defaultAPIOrigin {
-		origins = append(origins, defaultSeriesBackupOrigin)
+		origins = append(origins, defaultV5BackupOrigin)
 	}
 	var lastErr error
 	for index, origin := range origins {
@@ -38,12 +38,12 @@ func (c *Client) v5RequestWithBackup(ctx context.Context, p *DeviceProfile, meth
 			return raw, nil
 		}
 		lastErr = requestErr
-		if index+1 >= len(origins) || !seriesBackupRetryable(requestErr) {
+		if index+1 >= len(origins) || !v5BackupRetryable(requestErr) {
 			return nil, requestErr
 		}
 		if c.logger != nil {
 			c.logger.Printf("v5 failover path=%s from=%s to=%s reason=%s",
-				path, strings.TrimPrefix(origin, "https://"), strings.TrimPrefix(origins[index+1], "https://"), seriesRequestFailureClass(requestErr))
+				path, strings.TrimPrefix(origin, "https://"), strings.TrimPrefix(origins[index+1], "https://"), v5RequestFailureClass(requestErr))
 		}
 	}
 	return nil, lastErr

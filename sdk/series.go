@@ -31,10 +31,10 @@ func (c *Client) GetSeries(ctx context.Context, seriesID string) (*model.Series,
 // 拒绝 30 并返回 100001（2026-10-24 实测）；取 10 可让响应保持在约 1 MB 以内。
 const seriesBatchSize = 10
 
-// The player detail service has a distinct backup host. Keep the observed
-// primary first; the B host below is only for the detail routes and does not
-// alter the rest of the catalogue API routing.
-const defaultSeriesBackupOrigin = "https://api3-normal-sinfonlinea.fqnovel.com"
+// Green's V5 detail, rank and danmaku configurations use api5 as primary and
+// api3 as backup. Only explicitly mapped V5 endpoints use this backup; custom
+// APIOrigin values remain isolated.
+const defaultV5BackupOrigin = "https://api3-normal-sinfonlinea.fqnovel.com"
 
 // GetSeriesBatch 加载多部短剧及其分集，按请求顺序返回。
 // 服务端不认识的 ID 会被略去；重复的 ID 只查询一次。
@@ -146,7 +146,7 @@ func (c *Client) seriesRequest(ctx context.Context, p *DeviceProfile, path strin
 		return nil, err
 	}
 	if c.logger != nil {
-		c.logger.Printf("series request path=%s fallback=legacy reason=%s", path, seriesRequestFailureClass(err))
+		c.logger.Printf("series request path=%s fallback=legacy reason=%s", path, v5RequestFailureClass(err))
 	}
 	ticket := c.clock().UnixMilli()
 	query, headers := sign.SignPOST(path, protocol.DeviceQueryPairs(c.identity(p)), ticket, p.DeviceID, protocol.VersionName, body, nil)
@@ -163,7 +163,7 @@ func (c *Client) seriesRequest(ctx context.Context, p *DeviceProfile, path strin
 func (c *Client) seriesV5Request(ctx context.Context, p *DeviceProfile, path string, body []byte) ([]byte, error) {
 	origins := []string{c.apiOrigin}
 	if c.apiOrigin == defaultAPIOrigin {
-		origins = append(origins, defaultSeriesBackupOrigin)
+		origins = append(origins, defaultV5BackupOrigin)
 	}
 	var lastErr error
 	for index, origin := range origins {
@@ -195,17 +195,17 @@ func (c *Client) seriesV5Request(ctx context.Context, p *DeviceProfile, path str
 			c.logger.Printf("series response path=%s host=%s signer=v5 result=error error_type=%T",
 				path, strings.TrimPrefix(origin, "https://"), requestErr)
 		}
-		if index+1 >= len(origins) || !seriesBackupRetryable(requestErr) {
+		if index+1 >= len(origins) || !v5BackupRetryable(requestErr) {
 			return nil, requestErr
 		}
 	}
 	return nil, lastErr
 }
 
-// seriesBackupRetryable mirrors the upstream detail client's bounded retry
+// v5BackupRetryable mirrors the upstream detail client's bounded retry
 // policy: retry another host for empty responses, transport/5xx failures, and
 // the known transient service code 101116. Do not retry auth or rate limits.
-func seriesBackupRetryable(err error) bool {
+func v5BackupRetryable(err error) bool {
 	if errors.Is(err, ErrAnonymousLimited) || errors.Is(err, ErrTransport) {
 		return true
 	}
@@ -225,7 +225,7 @@ func seriesLegacyFallbackEligible(err error) bool {
 	return errors.As(err, &codeErr) && codeErr.Code == 101116
 }
 
-func seriesRequestFailureClass(err error) string {
+func v5RequestFailureClass(err error) string {
 	switch {
 	case errors.Is(err, ErrAnonymousLimited):
 		return "empty_v5_response"

@@ -133,6 +133,7 @@
 | DETAIL-01 | 单集和批量详情 V5 | 已于 2026-12-04 切换 V5 | 已实现代码变更，待实测 | 确认线上详情响应和备用 Host 行为 |
 | RANK-01 | 短剧榜 `/cell/change/v1/` | `ShortRank` 已使用 PlaybackV5Pairs + Mobile V5；旧业务分页字段保留 | 已吸收签名族，query schema 非逐字复制 | 完成线上 V5 GET 接受验证；继续审查 `RankRows`、`RankGroups` 的独立契约 |
 | DANMAKU-01 | 弹幕列表 `/comment/list/{ep}/v1/` | 已改用 Mobile V5，按实际未压缩 JSON body 签名 | 与 Green `danmaku_list` V5 path/method/body family 对齐 | 完成线上 V5 POST 接受验证；确认分页请求及空窗口行为仍正常 |
+| HOST-01 | V5 主备 Host | 已抽出 `v5RequestWithBackup`；短剧榜、弹幕和详情 V5 请求均使用 api5 主站、api3 备用站 | Green rank/danmaku/detail configs 明确使用同一主备 Host；每次切换 Host 重新生成签名 | 观察实际 Host 触发、APIStatus 101116 与瞬时失败回退；自定义 APIOrigin 必须保持隔离 |
 
 ## 7. 后续 openhongguo 开发顺序
 
