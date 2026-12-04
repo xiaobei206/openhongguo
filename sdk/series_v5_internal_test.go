@@ -290,6 +290,9 @@ func TestVideoTabRetriesTransientFailureOnBackup(t *testing.T) {
 	got := logs.String()
 	for _, want := range []string{
 		"playback video_tab attempt=1/2 host=api5-normal-sinfonlineb.fqnovel.com signer=v5",
+		"v5 response method=GET path=" + protocol.PathVideoTab + " host=api5-normal-sinfonlineb.fqnovel.com http_status=502 result=error",
+		"error_class=http_5xx",
+		"route=video_tab",
 		"playback video_tab failover from=api5-normal-sinfonlineb.fqnovel.com to=api5-normal-sinfonlinea.fqnovel.com reason=http_5xx",
 		"playback video_tab attempt=2/2 host=api5-normal-sinfonlinea.fqnovel.com signer=v5",
 		"playback video_tab response host=api5-normal-sinfonlinea.fqnovel.com result=ok response_bytes=",
