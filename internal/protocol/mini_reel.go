@@ -337,7 +337,7 @@ func PassportGorgon(query string, body []byte, ts uint32, nonce uint16) string {
 	j := 0
 	for i := 0; i < 256; i++ {
 		j = (j + int(s[i]) + int(key[i%len(key)])) & 255
-		s[i], s[j] = s[j], s[i]
+		s[i] = s[j]
 	}
 	j = 0
 	for i := range data {
