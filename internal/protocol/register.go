@@ -211,8 +211,10 @@ func ContentMD5(body []byte) string {
 // device_token is ignored so it is not required and not returned.
 func ParseRegister(raw []byte) (RegisterResult, error) {
 	var env struct {
-		DeviceID  flexString `json:"device_id_str"`
-		InstallID flexString `json:"install_id_str"`
+		DeviceID        flexString `json:"device_id_str"`
+		DeviceIDLegacy  flexString `json:"device_id"`
+		InstallID       flexString `json:"install_id_str"`
+		InstallIDLegacy flexString `json:"install_id"`
 		KlinkEGDI flexString `json:"klink_egdi"`
 		EGDI      flexString `json:"egdi"`
 		NewUser   int        `json:"new_user"`
@@ -221,7 +223,13 @@ func ParseRegister(raw []byte) (RegisterResult, error) {
 		return RegisterResult{}, err
 	}
 	id := env.DeviceID.String()
+	if id == "" {
+		id = env.DeviceIDLegacy.String()
+	}
 	install := env.InstallID.String()
+	if install == "" {
+		install = env.InstallIDLegacy.String()
+	}
 	if id == "" || id == "0" || install == "" || install == "0" {
 		return RegisterResult{}, errNoGuest
 	}

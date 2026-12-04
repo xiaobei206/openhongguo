@@ -145,3 +145,14 @@ func TestBuildHeartbeatBodyRejectsMissingExistingIDs(t *testing.T) {
 		t.Fatal("heartbeat accepted zero install_id")
 	}
 }
+
+
+func TestParseRegisterAcceptsMiniReelIdentityAliases(t *testing.T) {
+	got, err := ParseRegister([]byte(`{"device_id":"711","install_id":"722","egdi":"fixture-egdi"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.DeviceID != "711" || got.InstallID != "722" || got.KlinkEGDI != "fixture-egdi" {
+		t.Fatalf("registration result = %+v", got)
+	}
+}
