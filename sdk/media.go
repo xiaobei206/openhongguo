@@ -418,8 +418,8 @@ func (c *Client) resolveVideoTab(ctx context.Context, p *DeviceProfile, episodeI
 		raw, _, requestErr := c.doRaw(ctx, "GET", origin+protocol.PathVideoTab+"?"+query, headers, nil)
 		if requestErr == nil && len(raw) > 0 {
 			if c.logger != nil {
-				c.logger.Printf("playback video_tab response host=%s result=ok response_bytes=%d",
-					strings.TrimPrefix(origin, "https://"), len(raw))
+				c.logger.Printf("v5 response method=GET path=%s host=%s http_status=2xx result=ok response_bytes=%d route=video_tab",
+					protocol.PathVideoTab, strings.TrimPrefix(origin, "https://"), len(raw))
 			}
 			return raw, nil
 		}
