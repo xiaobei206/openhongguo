@@ -34,24 +34,24 @@ const (
 // Client 执行匿名片库读取。只要注入的 transport 和 profile store 可以并发使用，
 // Client 也可以并发使用。
 type Client struct {
-	guestMu           sync.Mutex
-	activationMu      sync.Mutex
-	miniReelMu        sync.Mutex
-	miniReelIdentity  protocol.MiniReelIdentity
-	miniReelExpires   time.Time
+	guestMu            sync.Mutex
+	activationMu       sync.Mutex
+	miniReelMu         sync.Mutex
+	miniReelIdentity   protocol.MiniReelIdentity
+	miniReelExpires    time.Time
 	miniReelGeneration uint64
-	activatedDeviceID string
-	transport         Transport
-	profileStore      ProfileStore
-	signer            Signer
-	playbackSigner    *sign.PlaybackV5Signer
-	authProvider      AuthProvider
-	logger            Logger
-	clock             func() time.Time
-	apiOrigin         string
-	registerOrigin    string
-	activationOrigin  string
-	distOrigin        string
+	activatedDeviceID  string
+	transport          Transport
+	profileStore       ProfileStore
+	signer             Signer
+	playbackSigner     *sign.PlaybackV5Signer
+	authProvider       AuthProvider
+	logger             Logger
+	clock              func() time.Time
+	apiOrigin          string
+	registerOrigin     string
+	activationOrigin   string
+	distOrigin         string
 	// device 是新档案注册时使用的设备（Options.Device）。
 	device model.Device
 	// retryAttempts 是单个请求最多执行的次数（1 表示不重试）。
@@ -84,34 +84,34 @@ func NewClient(opts Options) (*Client, error) {
 		opts.Clock = time.Now
 	}
 	api := strings.TrimRight(opts.APIOrigin, "/")
-	if api == "" {
+	if  api == "" {
 		api = defaultAPIOrigin
 	}
 	reg := strings.TrimRight(opts.RegisterOrigin, "/")
-	if reg == "" {
+	if  reg == "" {
 		reg = defaultRegisterOrigin
 	}
 	activation := strings.TrimRight(opts.ActivationOrigin, "/")
-	if activation == "" {
+	if         activation == "" {
 		activation = defaultActivationOrigin
 	}
 	dist := strings.TrimRight(opts.DistributionOrigin, "/")
-	if dist == "" {
+	if   dist == "" {
 		dist = defaultDistributionOrigin
 	}
 	attempts := opts.RetryAttempts
-	if attempts <= 0 {
+	if       attempts <= 0 {
 		attempts = 1
 	}
 	resets := defaultDeviceResets
-	if opts.DeviceResets != nil {
+	if     opts.DeviceResets != nil {
 		resets = max(*opts.DeviceResets, 0)
 	}
 	if err := opts.Device.Validate(); err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrInvalidOptions, err)
 	}
 	transport := opts.Transport
-	if opts.SignerURL != "" {
+	if        opts.SignerURL != "" {
 		u, err := url.Parse(opts.SignerURL)
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 			return nil, fmt.Errorf("%w: SignerURL must be an http(s) address", ErrInvalidOptions)
@@ -126,9 +126,9 @@ func NewClient(opts Options) (*Client, error) {
 		transport     : transport, profileStore: opts.ProfileStore,
 		signer        : opts.Signer,
 		playbackSigner: sign.NewPlaybackV5Signer(opts.Clock().UnixMilli()),
-		authProvider  : opts.AuthProvider,
-		logger        : opts.Logger, clock: opts.Clock,
-		apiOrigin     : api, registerOrigin: reg, activationOrigin: activation, distOrigin: dist,
+		authProvider : opts.AuthProvider,
+		logger       : opts.Logger, clock: opts.Clock,
+		apiOrigin    : api, registerOrigin: reg, activationOrigin: activation, distOrigin: dist,
 	}, nil
 }
 
@@ -151,7 +151,7 @@ func (c *Client) doRaw(ctx context.Context, method, rawURL string, headers map[s
 			return raw, cookies, err
 		}
 		wait := retryWait(err, attempt)
-		if wait > maxRetryWait {
+		if   wait > maxRetryWait {
 			// 封禁窗口这么长，说明服务端要求调用方退避，
 			// 而不是值得睡眠等过去的短暂抖动。
 			return nil, nil, fmt.Errorf("%w; the service asks to wait about %s before retrying", err, wait.Round(time.Second))
@@ -172,7 +172,7 @@ func retryableInLoop(err error) bool { return Retryable(err) }
 // retryWait 返回本次尝试的退避时长；失败带有服务端封禁窗口时，返回该窗口。
 func retryWait(err error, attempt int) time.Duration {
 	backoff := time.Duration(300*(1<<uint(attempt))) * time.Millisecond
-	if backoff > 5*time.Second {
+	if      backoff > 5*time.Second {
 		backoff = 5 * time.Second
 	}
 	// 把并发调用方分散到窗口内（0.8x .. 1.2x）。
@@ -187,10 +187,10 @@ func sleepContext(ctx context.Context, wait time.Duration) error {
 	if wait <= 0 {
 		return nil
 	}
-	timer := time.NewTimer(wait)
-	defer timer.Stop()
+	timer  := time.NewTimer(wait)
+	defer  timer.Stop()
 	select {
-	case <-ctx.Done():
+	case   <-ctx.Done():
 		return ctx.Err()
 	case <-timer.C:
 		return nil
@@ -208,16 +208,16 @@ func (c *Client) doOnce(ctx context.Context, method, rawURL string, headers map[
 		headers["Accept"] = "application/json"
 	}
 	req := &Request{Method: method, URL: rawURL, Headers: headers, Body: body}
-	if err := c.authProvider.Apply(ctx, req); err != nil {
+	if  err := c.authProvider.Apply(ctx, req); err != nil {
 		return nil, nil, err
 	}
 	if err := refuseCredentialHeaders(req.Headers); err != nil {
 		return nil, nil, err
 	}
 
-	started := time.Now()
+	started  := time.Now()
 	playback := isPlaybackRequest(req.URL)
-	if c.logger != nil && playback {
+	if       c.logger != nil && playback {
 		c.logger.Printf("playback request method=%s url=%s body_present=%t body_bytes=%d body_sha256_8=%s content_type=%s content_encoding=%s signer=%s attempt=%d profile={%s}",
 			method, protocol.RedactedURL(req.URL), len(req.Body) > 0, len(req.Body), bodyDigest(req.Body),
 			headerValue(req.Headers, "Content-Type"), headerValue(req.Headers, "Content-Encoding"),
@@ -242,7 +242,7 @@ func (c *Client) doOnce(ctx context.Context, method, rawURL string, headers map[
 	}
 
 	decodedBytes := -1
-	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+	if           resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		if decoded, decodeErr := decodeBody(resp); decodeErr == nil {
 			decodedBytes = len(decoded)
 		}
@@ -272,7 +272,7 @@ func bodyDigest(body []byte) string {
 	if len(body) == 0 {
 		return "none"
 	}
-	sum := sha256.Sum256(body)
+	sum    := sha256.Sum256(body)
 	return hex.EncodeToString(sum[:6])
 }
 
@@ -287,7 +287,7 @@ func headerValue(headers map[string]string, name string) string {
 
 func signatureFamily(headers map[string]string) string {
 	switch {
-	case headerValue(headers, "x-medusa") != "":
+	case   headerValue(headers, "x-medusa") != "":
 		return "v5(khronos,helios,medusa)"
 	case headerValue(headers, "x-argus") != "":
 		return "argus"
@@ -303,10 +303,10 @@ func safeRequestProfile(rawURL string) string {
 	if err != nil {
 		return "unavailable"
 	}
-	q := u.Query()
-	keys := []string{"version_code", "version_name", "channel", "device_platform", "device_type", "os_version", "device_level", "video_id_type"}
+	q     := u.Query()
+	keys  := []string{"version_code", "version_name", "channel", "device_platform", "device_type", "os_version", "device_level", "video_id_type"}
 	parts := make([]string, 0, len(keys))
-	for _, key := range keys {
+	for   _, key := range keys {
 		if value := q.Get(key); value != "" {
 			parts = append(parts, key+"="+value)
 		}
@@ -315,9 +315,9 @@ func safeRequestProfile(rawURL string) string {
 }
 
 func safeServerTrace(headers map[string]string) string {
-	keys := []string{"x-tt-logid", "x-tt-trace-id", "x-request-id", "traceparent", "date"}
+	keys  := []string{"x-tt-logid", "x-tt-trace-id", "x-request-id", "traceparent", "date"}
 	parts := make([]string, 0, len(keys))
-	for _, key := range keys {
+	for   _, key := range keys {
 		if value := headerValue(headers, key); value != "" {
 			parts = append(parts, key+"="+value)
 		}
@@ -334,7 +334,7 @@ func byteCount(n int) string {
 
 func playbackResultStage(err error) string {
 	switch {
-	case err == nil:
+	case   err == nil:
 		return "decoded_nonempty_response"
 	case errors.Is(err, ErrAnonymousLimited):
 		return "http_success_empty_body"
@@ -346,11 +346,11 @@ func playbackResultStage(err error) string {
 		return "transport_or_decode_error"
 	default:
 		var api *APIError
-		if errors.As(err, &api) {
+		if  errors.As(err, &api) {
 			return "http_error"
 		}
 		var code *CodeError
-		if errors.As(err, &code) {
+		if  errors.As(err, &code) {
 			return "server_business_error"
 		}
 		return "parse_or_protocol_error"
@@ -369,7 +369,7 @@ func readAnonymous(resp *Response) ([]byte, error) {
 		return nil, fmt.Errorf("%w: nil response", ErrTransport)
 	}
 	switch resp.StatusCode {
-	case 401, 403:
+	case   401, 403:
 		return nil, &APIError{HTTPStatus: resp.StatusCode, Code: "auth_required", Message: "HTTP request failed"}
 	case 429:
 		return nil, &APIError{HTTPStatus: resp.StatusCode, Code: "rate_limited", Message: "HTTP request failed"}
@@ -392,7 +392,7 @@ func readAnonymous(resp *Response) ([]byte, error) {
 			}
 			return nil, &CodeError{Message: message, Kind: protocol.Classify(0, message), HTTPStatus: resp.StatusCode}
 		}
-		kind := protocol.Classify(n, message)
+		kind   := protocol.Classify(n, message)
 		return nil, &CodeError{
 			Code: n, Name: protocol.CodeName(n), Message: message, Kind: kind, HTTPStatus: resp.StatusCode,
 		}
@@ -405,20 +405,20 @@ func readAnonymous(resp *Response) ([]byte, error) {
 
 func decodeBody(resp *Response) ([]byte, error) {
 	encoding := ""
-	for k, v := range resp.Headers {
+	for      k, v := range resp.Headers {
 		if strings.EqualFold(k, "Content-Encoding") {
 			encoding = strings.ToLower(v)
 		}
 	}
-	var r io.Reader = bytes.NewReader(resp.Body)
+	var    r io.Reader = bytes.NewReader(resp.Body)
 	switch encoding {
-	case "gzip":
+	case   "gzip":
 		zr, err := gzip.NewReader(r)
 		if err != nil {
 			return nil, err
 		}
 		defer zr.Close()
-		r = zr
+		r     = zr
 	case "":
 	default:
 		return nil, fmt.Errorf("%w: unsupported content encoding", ErrTransport)
@@ -450,7 +450,7 @@ func (c *Client) ensureSearchGuest(ctx context.Context) (*DeviceProfile, error) 
 
 func (c *Client) loadOrRegister(ctx context.Context, needTicket bool) (*DeviceProfile, error) {
 	c.guestMu.Lock()
-	defer c.guestMu.Unlock()
+	defer  c.guestMu.Unlock()
 	return c.loadOrRegisterLocked(ctx, needTicket)
 }
 
@@ -559,7 +559,7 @@ func guestCookie(p *DeviceProfile) string {
 
 func (c *Client) randomInt31() int32 {
 	var b [4]byte
-	if _, err := rand.Read(b[:]); err != nil {
+	if  _, err := rand.Read(b[:]); err != nil {
 		return 1
 	}
 	return int32(binary.BigEndian.Uint32(b[:]) & 0x7fffffff)
@@ -568,7 +568,7 @@ func (c *Client) randomInt31() int32 {
 // randomUUID 返回 v4 UUID 字符串，用作 session_uuid 查询参数。
 func randomUUID() string {
 	var b [16]byte
-	if _, err := rand.Read(b[:]); err != nil {
+	if  _, err := rand.Read(b[:]); err != nil {
 		return "00000000-0000-4000-8000-000000000000"
 	}
 	b[6] = (b[6] & 0x0f) | 0x40
@@ -579,10 +579,10 @@ func randomUUID() string {
 // randInt64 返回一个非负随机数，用于抖动。
 func randInt64() (int64, error) {
 	var b [8]byte
-	if _, err := rand.Read(b[:]); err != nil {
+	if  _, err := rand.Read(b[:]); err != nil {
 		return 0, err
 	}
-	v := int64(binary.BigEndian.Uint64(b[:]) & 0x7fffffffffffffff)
+	v      := int64(binary.BigEndian.Uint64(b[:]) & 0x7fffffffffffffff)
 	return v, nil
 }
 
@@ -601,11 +601,11 @@ func (c *Client) ensureDeviceHeartbeat(ctx context.Context, p *DeviceProfile) {
 	if c == nil || p == nil || !guestReady(p) || c.transport == nil {
 		return
 	}
-	now := c.clock()
+	now   := c.clock()
 	nowMs := now.UnixMilli()
 	const heartbeatInterval = int64((6 * time.Hour) / time.Millisecond)
 	const retryInterval = int64((30 * time.Minute) / time.Millisecond)
-	due := p.KlinkEGDI == "" || p.LastDeviceHeartbeatAt <= 0 ||
+	due   := p.KlinkEGDI == "" || p.LastDeviceHeartbeatAt <= 0 ||
 		nowMs-p.LastDeviceHeartbeatAt >= heartbeatInterval
 	if !due {
 		return
@@ -629,7 +629,7 @@ func (c *Client) ensureDeviceHeartbeat(ctx context.Context, p *DeviceProfile) {
 		}
 		return
 	}
-	q := url.Values{"req_id": {p.ReqID}, "tt_data": {"a"}}
+	q       := url.Values{"req_id": {p.ReqID}, "tt_data": {"a"}}
 	headers := map[string]string{
 		"User-Agent"               : protocol.UserAgent(c.deviceOf(p)),
 		"Content-Type"             : "application/octet-stream;tt-data=a",
@@ -693,7 +693,7 @@ func (c *Client) ensurePlaybackDeviceActivated(ctx context.Context, p *DevicePro
 	started := time.Now()
 	actCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
-	q := url.Values{
+	q     := url.Values{
 		"aid"            : {protocol.AID},
 		"app_name"       : {protocol.AppName},
 		"channel"        : {c.deviceOf(p).Channel},
