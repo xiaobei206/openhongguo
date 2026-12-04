@@ -339,5 +339,30 @@ Open 的 `ShortRank` 使用同一个 `/reading/bookapi/bookmall/cell/change/v1/`
 - c1811fbc178fb57ff0f73f109c38563ff55dc800 — 补齐 dynamic V5 body 的 caller_scene。
 - 762d126d1801bcc36c5d6872e5cb13742f5d4c83 — 增加 dynamic V5 body 字段回归测试。
 
-截至当前，GitHub Checks / Actions 仍未返回上述最新 HEAD（762d126d1801bcc36c5d6872e5cb13742f5d4c83）的新 CI 记录；本项实现及测试已提交，但在远端 CI 被观察到前，不标记为验证通过。
+写入本段时，GitHub Checks / Actions 尚未返回 762d126d1801bcc36c5d6872e5cb13742f5d4c83 的新 CI 记录；后续主线又增加了共享请求器与诊断修复，当前状态见第 12.3 节。
+
+### 12.3 V5 请求器收敛、诊断语义与 GET 头部修复
+
+后续检查在共享 V5 请求路径中继续发现并修正了几个实际问题：
+
+1. **失败原因细分**：`v5RequestFailureClass` 现在区分空响应、调用取消、deadline、传输失败、V5 路由不可用、HTTP 5xx/4xx、认证、限流与业务码 101116；`TestV5RequestFailureClassDistinguishesFailureKinds` 覆盖这些分类。
+2. **响应诊断**：共享请求器记录每次响应的 path、host、结果与响应字节数。失败时仅从 `APIError` / `CodeError` 读取真实状态码；成功时记录 `http_status=2xx`，因为当前 `doRaw` API 把第二返回值定义为 cookie map，而不是 HTTP 状态。未知网络错误的状态标为 `unknown`，不会猜造状态码。
+3. **详情主备逻辑统一**：`seriesV5Request` 已委托给 `v5RequestWithBackup`。排名 GET、弹幕 POST、详情/批量详情 POST 共用“每个 host 新建 ticket 与签名、主机失败时按白名单条件切换、保留自定义 origin 隔离”的同一请求循环。详情接口旧通用签名 fallback 仍由 `seriesRequest` 在严格条件下单独控制，没有扩大 legacy 回退范围。
+4. **无 body GET 的头部**：Mobile V5 签名器会在 GET 的无请求体场景产生 body 专用头；共享请求器现仅在 `method=GET` 且 body 为 nil 时移除 `Content-Type`、`x-ss-stub`、`Content-Encoding`。现有主备回归断言明确检查这类头必须缺席，POST 请求则仍保留 body 头和原始 JSON body。
+
+关联代码/测试提交按主线顺序包括：
+- `654f33a4d191663b475cb0a0d89ee0448d77733d` — 细化 V5 失败分类。
+- `633b448f9e6322c06161abfa55e9b49098ea3cb5` — 失败分类表驱动回归测试。
+- `ad4faa2a6945c2175c00fd6d42d134a15002a77c` — 增加响应结果日志；后续修正确认状态来源。
+- `1ec2145a19a0440542325eaae2b1e006b1a3e39c` — 扩展响应日志测试。
+- `49e3306517bfdce29993f3199f34155ba6e2dbf9` — 详情主备请求委托共享 V5 请求器。
+- `e81fe09425ba0b540d51ddce946f170fa8f1d153` — 去除无 body GET 的 body 专用头。
+- `c764827d52d0d7dba00156dbb348feda7406e31d` — 从类型化错误读取实际失败状态，避免把 cookie map 当状态码。
+- `33f9f60be35d7deebb25717d920e9fa53f9daf10` — 校准响应诊断的成功状态测试。
+
+### 当前提交与 CI 状态
+
+本节更新时最新已观察到的主线代码提交为 `33f9f60be35d7deebb25717d920e9fa53f9daf10`（V5 response diagnostic tests）。当前 GitHub Actions 工作流是 active，但对这些经连接器写入的后续提交，Checks / Actions 查询仍未出现可核验的新运行。唯一已确认全平台成功的 CI 仍对应旧代码 SHA `35f9e094d7f753fbfa4ccbecaf7f688a999e6abd`，运行链接为 https://github.com/xiaobei206/openhongguo/actions/runs/47197319335。
+
+因此：主线已保存上面代码和回归测试，但这些最新改动仍未被可见的远端 CI 实际执行；本轮不标记 CI PASS，也没有对真实红果 API 或最终客户端做人工验证。继续开发应保持此证据边界，并在可用的 CI 执行结果出现后补录 SHA/结果。
 
