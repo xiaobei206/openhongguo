@@ -268,8 +268,32 @@ func TestVideoTabRetriesTransientFailureOnBackup(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if q.Get("video_id") != episodeID || q.Get("video_id_type") != "0" {
-			t.Fatalf("attempt %d lost episode fields: %s", i+1, u.RawQuery)
+		device := profile.Device.OrDefault()
+		for key, want := range map[string]string{
+			"version_code":                "74332",
+			"version_name":                "7.4.3.32",
+			"device_id":                   profile.DeviceID,
+			"iid":                         profile.InstallID,
+			"cdid":                        profile.CDID,
+			"rom_version":                 device.PlaybackROMVersion(),
+			"device_type":                 device.Model,
+			"device_brand":                device.Brand,
+			"video_id":                    episodeID,
+			"video_id_type":               "0",
+			"device_level":                "1",
+			"need_all_video_definition":   "true",
+			"need_mp4_align":              "false",
+			"use_os_player":               "false",
+			"video_platform":              "1024",
+			"source":                      "0",
+			"from_video_id":               "",
+		} {
+			if got := q.Get(key); got != want {
+				t.Errorf("attempt %d query %s = %q, want %q", i+1, key, got, want)
+			}
+		}
+		if _, ok := q["from_video_id"]; !ok {
+			t.Errorf("attempt %d query omitted empty from_video_id: %s", i+1, u.RawQuery)
 		}
 		for _, key := range []string{"Content-Type", "x-ss-stub", "Content-Encoding"} {
 			if headerValue(req.Headers, key) != "" {
