@@ -119,16 +119,16 @@ func NewClient(opts Options) (*Client, error) {
 		transport = newRemoteSigner(transport, opts.SignerURL, opts.SignerToken)
 	}
 	return &Client{
-		device:        opts.Device.OrDefault(),
-		episodeTypes:  make(map[string]model.ContentType),
-		retryAttempts: attempts,
-		deviceResets:  resets,
-		transport:     transport, profileStore: opts.ProfileStore,
-		signer:         opts.Signer,
+		device        : opts.Device.OrDefault(),
+		episodeTypes  : make(map[string]model.ContentType),
+		retryAttempts : attempts,
+		deviceResets  : resets,
+		transport     : transport, profileStore: opts.ProfileStore,
+		signer        : opts.Signer,
 		playbackSigner: sign.NewPlaybackV5Signer(opts.Clock().UnixMilli()),
-		authProvider:   opts.AuthProvider,
-		logger:         opts.Logger, clock: opts.Clock,
-		apiOrigin: api, registerOrigin: reg, activationOrigin: activation, distOrigin: dist,
+		authProvider  : opts.AuthProvider,
+		logger        : opts.Logger, clock: opts.Clock,
+		apiOrigin     : api, registerOrigin: reg, activationOrigin: activation, distOrigin: dist,
 	}, nil
 }
 
@@ -484,7 +484,7 @@ func (c *Client) loadOrRegisterLocked(ctx context.Context, needTicket bool) (*De
 		}
 	}
 	body, err := protocol.BuildRegisterBody(protocol.RegisterIdentity{
-		CDID: p.CDID, OpenUDID: p.OpenUDID, ClientUDID: p.ClientUDID, OAID: p.OAID, ReqID: p.ReqID,
+		CDID  : p.CDID, OpenUDID: p.OpenUDID, ClientUDID: p.ClientUDID, OAID: p.OAID, ReqID: p.ReqID,
 		Device: *p.Device,
 	}, c.clock())
 	if err != nil {
@@ -498,13 +498,13 @@ func (c *Client) loadOrRegisterLocked(ctx context.Context, needTicket bool) (*De
 	q.Set("req_id", p.ReqID)
 	q.Set("tt_data", "a")
 	headers := map[string]string{
-		"User-Agent":                protocol.UserAgent(*p.Device),
-		"Content-Type":              "application/octet-stream;tt-data=a",
-		"log-encode-type":           "gzip",
-		"sdk-version":               "2",
-		"passport-sdk-version":      "5051452",
+		"User-Agent"               : protocol.UserAgent(*p.Device),
+		"Content-Type"             : "application/octet-stream;tt-data=a",
+		"log-encode-type"          : "gzip",
+		"sdk-version"              : "2",
+		"passport-sdk-version"     : "5051452",
 		"x-vc-bdturing-sdk-version": "4.0.3.cn",
-		"x-ss-dp":                   protocol.AID,
+		"x-ss-dp"                  : protocol.AID,
 	}
 	// X-SS-STUB 是请求体的可移植 MD5。它会被发送，但从不写入日志。
 	headers["X-SS-STUB"] = protocol.ContentMD5(body)
@@ -589,9 +589,9 @@ func randInt64() (int64, error) {
 // identity 返回 p 的设备查询身份：注册所得的 id 和注册时使用的设备。
 func (c *Client) identity(p *DeviceProfile) protocol.SearchIdentity {
 	return protocol.SearchIdentity{
-		DeviceID: p.DeviceID, InstallID: p.InstallID, CDID: p.CDID, OpenUDID: p.OpenUDID,
+		DeviceID : p.DeviceID, InstallID: p.InstallID, CDID: p.CDID, OpenUDID: p.OpenUDID,
 		KlinkEGDI: p.KlinkEGDI,
-		Device:    c.deviceOf(p),
+		Device   : c.deviceOf(p),
 	}
 }
 
@@ -631,14 +631,14 @@ func (c *Client) ensureDeviceHeartbeat(ctx context.Context, p *DeviceProfile) {
 	}
 	q := url.Values{"req_id": {p.ReqID}, "tt_data": {"a"}}
 	headers := map[string]string{
-		"User-Agent":                protocol.UserAgent(c.deviceOf(p)),
-		"Content-Type":              "application/octet-stream;tt-data=a",
-		"log-encode-type":           "gzip",
-		"sdk-version":               "2",
-		"passport-sdk-version":      "5051452",
+		"User-Agent"               : protocol.UserAgent(c.deviceOf(p)),
+		"Content-Type"             : "application/octet-stream;tt-data=a",
+		"log-encode-type"          : "gzip",
+		"sdk-version"              : "2",
+		"passport-sdk-version"     : "5051452",
 		"x-vc-bdturing-sdk-version": "4.0.3.cn",
-		"x-ss-dp":                   protocol.AID,
-		"X-SS-STUB":                 protocol.ContentMD5(body),
+		"x-ss-dp"                  : protocol.AID,
+		"X-SS-STUB"                : protocol.ContentMD5(body),
 	}
 	heartbeatCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
@@ -694,23 +694,23 @@ func (c *Client) ensurePlaybackDeviceActivated(ctx context.Context, p *DevicePro
 	actCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
 	q := url.Values{
-		"aid":             {protocol.AID},
-		"app_name":        {protocol.AppName},
-		"channel":         {c.deviceOf(p).Channel},
-		"device_id":       {p.DeviceID},
-		"iid":             {p.InstallID},
+		"aid"            : {protocol.AID},
+		"app_name"       : {protocol.AppName},
+		"channel"        : {c.deviceOf(p).Channel},
+		"device_id"      : {p.DeviceID},
+		"iid"            : {p.InstallID},
 		"device_platform": {protocol.DevicePlatform},
-		"os":              {"android"},
-		"version_code":    {protocol.VersionCode},
-		"version_name":    {protocol.VersionName},
-		"_rticket":        {strconv.FormatInt(c.clock().UnixMilli(), 10)},
+		"os"             : {"android"},
+		"version_code"   : {protocol.VersionCode},
+		"version_name"   : {protocol.VersionName},
+		"_rticket"       : {strconv.FormatInt(c.clock().UnixMilli(), 10)},
 	}
 	request := &Request{
-		Method: "GET",
-		URL:    c.activationOrigin + "/service/2/app_alert_check/?" + q.Encode(),
+		Method : "GET",
+		URL    : c.activationOrigin + "/service/2/app_alert_check/?" + q.Encode(),
 		Headers: map[string]string{
 			"User-Agent": protocol.UserAgent(c.deviceOf(p)),
-			"Accept":     "application/json",
+			"Accept"    : "application/json",
 		},
 	}
 	resp, err := c.transport.Do(actCtx, request)
