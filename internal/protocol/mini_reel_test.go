@@ -41,10 +41,10 @@ func TestBuildMiniReelRegisterRequestContract(t *testing.T) {
 	seed := bytes.Repeat([]byte{0x31}, 32)
 	now := time.UnixMilli(1_800_000_000_123).UTC()
 	id := MiniReelIdentity{
-		CDID: "b6d31de8-14b7-4c48-93c9-f1bcd4fbb220",
-		OpenUDID: "0123456789abcdef",
+		CDID:       "b6d31de8-14b7-4c48-93c9-f1bcd4fbb220",
+		OpenUDID:   "0123456789abcdef",
 		ClientUDID: "2bdff0b4-fcd4-4b9b-b0cb-2b65c49dd1aa",
-		Device: model.DefaultDevice,
+		Device:     model.DefaultDevice,
 	}
 	req, err := BuildMiniReelRegisterRequest(id, now, seed, 0x1234)
 	if err != nil {
@@ -55,16 +55,16 @@ func TestBuildMiniReelRegisterRequestContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	for key, want := range map[string]string{
-		"cdid": id.CDID,
-		"openudid": id.OpenUDID,
-		"device_type": model.DefaultDevice.Model,
+		"cdid":         id.CDID,
+		"openudid":     id.OpenUDID,
+		"device_type":  model.DefaultDevice.Model,
 		"device_brand": model.DefaultDevice.Brand,
 		"version_code": "74332",
 		"version_name": "7.4.3.32",
-		"tt_data": "a",
-		"ts": "1800000000",
-		"_rticket": "1800000000123",
-		"package": "com.phoenix.read",
+		"tt_data":      "a",
+		"ts":           "1800000000",
+		"_rticket":     "1800000000123",
+		"package":      "com.phoenix.read",
 	} {
 		if got := values.Get(key); got != want {
 			t.Errorf("query %s = %q, want %q", key, got, want)
