@@ -51,33 +51,7 @@ func (c *Client) v5RequestWithBackup(ctx context.Context, p *DeviceProfile, meth
 			}
 			return raw, nil
 		}
-		if c.logger != nil {
-			httpStatus := "unknown"
-			if errors.Is(requestErr, ErrAnonymousLimited) {
-				httpStatus = "2xx"
-			}
-			apiCode, businessCode, businessName := "", "", ""
-			var apiErr *APIError
-			if errors.As(requestErr, &apiErr) {
-				if apiErr.HTTPStatus > 0 {
-					httpStatus = strconv.Itoa(apiErr.HTTPStatus)
-				}
-				apiCode = apiErr.Code
-			}
-			var codeErr *CodeError
-			if errors.As(requestErr, &codeErr) {
-				if codeErr.HTTPStatus > 0 {
-					httpStatus = strconv.Itoa(codeErr.HTTPStatus)
-				}
-				if codeErr.Code != 0 {
-					businessCode = strconv.Itoa(codeErr.Code)
-				}
-				businessName = codeErr.Name
-			}
-			c.logger.Printf("v5 response method=%s path=%s host=%s http_status=%s result=error error_type=%T error_class=%s api_code=%s business_code=%s business_name=%s",
-				method, path, strings.TrimPrefix(origin, "https://"), httpStatus, requestErr,
-				v5RequestFailureClass(requestErr), apiCode, businessCode, businessName)
-		}
+		c.logV5ResponseFailure("mobile_v5", method, path, origin, requestErr)
 		lastErr = requestErr
 		// A transport can fail because the caller cancelled its context. Do not
 		// log a failover that cannot run, and preserve the cancellation error.
@@ -93,4 +67,38 @@ func (c *Client) v5RequestWithBackup(ctx context.Context, p *DeviceProfile, meth
 		}
 	}
 	return nil, lastErr
+}
+
+// logV5ResponseFailure records structured error metadata without copying the
+// service-provided message or signed URL into logs. route distinguishes the
+// shared V5 endpoints from the endpoint-specific VideoTab flow.
+func (c *Client) logV5ResponseFailure(route, method, path, origin string, err error) {
+	if c.logger == nil || err == nil {
+		return
+	}
+	httpStatus := "unknown"
+	if errors.Is(err, ErrAnonymousLimited) {
+		httpStatus = "2xx"
+	}
+	apiCode, businessCode, businessName := "", "", ""
+	var apiErr *APIError
+	if errors.As(err, &apiErr) {
+		if apiErr.HTTPStatus > 0 {
+			httpStatus = strconv.Itoa(apiErr.HTTPStatus)
+		}
+		apiCode = apiErr.Code
+	}
+	var codeErr *CodeError
+	if errors.As(err, &codeErr) {
+		if codeErr.HTTPStatus > 0 {
+			httpStatus = strconv.Itoa(codeErr.HTTPStatus)
+		}
+		if codeErr.Code != 0 {
+			businessCode = strconv.Itoa(codeErr.Code)
+		}
+		businessName = codeErr.Name
+	}
+	c.logger.Printf("v5 response method=%s path=%s host=%s http_status=%s result=error error_type=%T error_class=%s api_code=%s business_code=%s business_name=%s route=%s",
+		method, path, strings.TrimPrefix(origin, "https://"), httpStatus, err,
+		v5RequestFailureClass(err), apiCode, businessCode, businessName, route)
 }
