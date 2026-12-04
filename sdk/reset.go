@@ -128,6 +128,7 @@ func (c *Client) resetDevice(ctx context.Context) error {
 		}
 		return err
 	}
+	// The independent playback identity may have been rejected too; do not reuse it after rotating the catalog profile.
 	c.invalidateMiniReelIdentity()
 	return nil
 }

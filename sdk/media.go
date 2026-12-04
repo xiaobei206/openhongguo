@@ -369,9 +369,9 @@ func playbackCodecRank(codec string) int {
 	}
 }
 
-// resolvePlaybackV5Route signs and sends one compressed V5 route. Empty 200
-// responses are retried once on the same identity before the caller advances
-// to the next route.
+// resolvePlaybackV5Route signs and sends one compressed V5 route. A shared
+// identity keeps its bounded same-identity retry; MiniReel failures return to
+// the route coordinator, which refreshes the playback identity and retries here.
 func (c *Client) resolvePlaybackV5Route(ctx context.Context, p *DeviceProfile, path string, body []byte) ([]byte, error) {
 	attempts := 2
 	if c.isMiniReelProfile(p) {
@@ -475,7 +475,7 @@ func (c *Client) resolveVideoTab(ctx context.Context, p *DeviceProfile, episodeI
 			headers[name] = value
 		}
 		if c.logger != nil {
-			c.logger.Printf("playback video_tab attempt=%d/%d host=%s signer=v5 profile=shared-device body=none signing_digest=md5(empty)",
+			c.logger.Printf("playback video_tab attempt=%d/%d host=%s signer=v5 profile=active-playback-identity body=none signing_digest=md5(empty)",
 				index+1, len(origins), strings.TrimPrefix(origin, "https://"))
 		}
 		raw, _, requestErr := c.doRaw(ctx, "GET", origin+protocol.PathVideoTab+"?"+query, headers, nil)
