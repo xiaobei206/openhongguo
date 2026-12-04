@@ -408,6 +408,58 @@ func TestVideoTabDoesNotFailoverAuthenticationOrRateLimit(t *testing.T) {
 		})
 	}
 }
+func TestV5RequestWithBackupRetriesTransportFailure(t *testing.T) {
+	transport := &seriesDetailTestTransport{
+		respond: func(req *Request) (*Response, error) {
+			u, err := url.Parse(req.URL)
+			if err != nil {
+				return nil, err
+			}
+			if u.Hostname() == "api5-normal-sinfonlinea.fqnovel.com" {
+				return nil, errors.New("simulated connection reset")
+			}
+			if u.Hostname() == "api3-normal-sinfonlinea.fqnovel.com" {
+				return &Response{
+					StatusCode: 200,
+					Headers:    map[string]string{"Content-Type": "application/json"},
+					Body:       []byte(`{"code":0,"data":{}}`),
+				}, nil
+			}
+			t.Fatalf("unexpected host %q", u.Hostname())
+			return nil, nil
+		},
+	}
+	client, profile := newSeriesDetailTestClient(t, transport, "")
+	var logs bytes.Buffer
+	client.logger = log.New(&logs, "", 0)
+
+	_, err := client.v5RequestWithBackup(context.Background(), profile, "GET", protocol.PathRankCells,
+		protocol.PlaybackShortRankPairs(client.identity(profile), "human", "", protocol.ShortCursor{}), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(transport.requests) != 2 {
+		t.Fatalf("requests = %d, want primary transport failure + backup success", len(transport.requests))
+	}
+	first, _ := url.Parse(transport.requests[0].URL)
+	second, _ := url.Parse(transport.requests[1].URL)
+	if first.Hostname() != "api5-normal-sinfonlinea.fqnovel.com" || second.Hostname() != "api3-normal-sinfonlinea.fqnovel.com" {
+		t.Fatalf("host order = %s then %s", first.Hostname(), second.Hostname())
+	}
+	for _, want := range []string{
+		"http_status=unknown result=error",
+		"error_class=transport_error",
+		"v5 failover path=" + protocol.PathRankCells + " from=api5-normal-sinfonlinea.fqnovel.com to=api3-normal-sinfonlinea.fqnovel.com reason=transport_error",
+	} {
+		if !strings.Contains(logs.String(), want) {
+			t.Errorf("diagnostics missing %q:\n%s", want, logs.String())
+		}
+	}
+	if strings.Contains(logs.String(), "simulated connection reset") {
+		t.Fatalf("diagnostics leaked transport error text:\n%s", logs.String())
+	}
+}
+
 func TestV5RequestWithBackupUsesPrimaryThenResignsForBackup(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
