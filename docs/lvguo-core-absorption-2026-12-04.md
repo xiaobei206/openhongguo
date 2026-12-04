@@ -421,3 +421,20 @@ Open 的 `ShortRank` 使用同一个 `/reading/bookapi/bookmall/cell/change/v1/`
 - 当前最新代码仍没有可见的全平台 CI 运行。唯一确认通过的运行是 [Actions #47197319335](https://github.com/xiaobei206/openhongguo/actions/runs/47197319335)，其代码 SHA 为 `35f9e094d7f753fbfa4ccbecaf7f688a999e6abd`；它不包含本节之后的代码与测试。
 - 执行环境不能直接连接 GitHub 克隆仓库，因此本轮没有本地执行 `go test ./...`、`go vet ./...` 或 `gofmt`。不要把源码静态复核等同于编译通过；后续应先让 CI 实际执行当前 SHA，再据结果修复。
 
+### 12.9 本轮最新提交复核（2026-12-04）
+
+截至本次文档同步前，最新代码提交为 `dc467bd851cd0bb224b3cb14ffb10f97f38204d2`；随后本次只更新本审计文件，不改代码。
+
+最近几笔代码提交：
+- `6ad79573bfb2feef006562e8e9d52080c38887a4` — 统一 VideoTab attempt 日志里的 host 格式。
+- `90d426dacb728c32c8bf84438f519e20348f81fd` — 测试 VideoTab 的 attempt / failover / success 日志顺序。
+- `dc467bd851cd0bb224b3cb14ffb10f97f38204d2` — 把 VideoTab 不切换 host 的边界扩展到 HTTP 401/429，以及 HTTP 200 返回业务认证码/限流码四种情况。
+
+静态复核结果：
+- `sdk/series_v5_internal_test.go` 当前含 13 个测试函数，文件内未发现重名函数定义。
+- HTTP 401、403、429 与业务 JSON 失败现在可通过类型化错误读取 `HTTPStatus`；V5 错误日志记录静态错误分类、API/业务码和本地已知业务名称，不打印原始错误消息。
+- VideoTab 继续使用自己的 B → A host 顺序与 `MD5(empty)` 签名输入，实际 GET 不发送 body；瞬时故障会切换，认证/限流不会切换。
+- 以上为源码静态复核，不等于 Go 编译成功。
+
+最新 CI 证据没有变化：GitHub Actions 仍只可见代码 SHA `35f9e094d7f753fbfa4ccbecaf7f688a999e6abd` 的完整成功运行；对 `dc467bd851cd0bb224b3cb14ffb10f97f38204d2` 的 combined status 为空，也没有相应新 Actions run。因此不要把最近的代码/测试标成 CI PASS。后续应先解决为什么新 main 提交没有可见 CI 运行，再继续以实际运行结果修复。
+
