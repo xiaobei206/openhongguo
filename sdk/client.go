@@ -94,7 +94,7 @@ func NewClient(opts Options) (*Client, error) {
 	}
 	miniReg := strings.TrimRight(opts.MiniReelRegisterOrigin, "/")
 	if miniReg == "" && opts.APIOrigin == "" && opts.RegisterOrigin == "" && opts.ActivationOrigin == "" {
-		miniReg = miniReelRegisterOrigin
+		miniReg = defaultMiniReelRegisterOrigin
 	}
 	activation := strings.TrimRight(opts.ActivationOrigin, "/")
 	if activation == "" {
@@ -129,7 +129,6 @@ func NewClient(opts Options) (*Client, error) {
 		retryAttempts: attempts,
 		deviceResets:  resets,
 		transport:             transport, profileStore: opts.ProfileStore,
-		miniReelRegisterOrigin: miniReg,
 		miniReelRegisterOrigin: miniReg,
 		signer:         opts.Signer,
 		playbackSigner: sign.NewPlaybackV5Signer(opts.Clock().UnixMilli()),

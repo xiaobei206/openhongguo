@@ -13,7 +13,8 @@ import (
 )
 
 const (
-	miniReelIdentityTTL    = 2 * time.Hour
+	defaultMiniReelRegisterOrigin = "https://log5-applog-lq.fqnovel.com"
+	miniReelIdentityTTL           = 2 * time.Hour
 )
 
 // playbackIdentityProfile returns a playback-only profile. The shared profile
