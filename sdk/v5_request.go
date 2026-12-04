@@ -31,8 +31,9 @@ func (c *Client) v5RequestWithBackup(ctx context.Context, p *DeviceProfile, meth
 		headers := anonymousHeaders(c, p, ticket, signed)
 		headers["User-Agent"] = protocol.PlaybackUserAgent(c.deviceOf(p))
 		headers["Accept"] = "application/json"
-		// Mobile V5 signing can produce body-only headers even when a GET has
-		// no wire body. Match the native GET contract by stripping them.
+		// Enforce the bodyless GET header contract defensively. The current
+		// signer only adds these headers for non-nil bodies, but future signer
+		// changes must not accidentally put POST-only headers on a GET.
 		if strings.EqualFold(method, "GET") && body == nil {
 			delete(headers, "Content-Type")
 			delete(headers, "x-ss-stub")
