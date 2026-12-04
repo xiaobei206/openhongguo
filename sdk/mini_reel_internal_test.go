@@ -59,12 +59,12 @@ func TestMiniReelIdentityCacheTTLAndCatalogIsolation(t *testing.T) {
 	now := time.Unix(1_800_000_000, 0).UTC()
 	transport := &miniReelTestTransport{}
 	c := &Client{
-		transport:             transport,
-		clock:                 func() time.Time { return now },
-		activationOrigin:      "https://activation.test",
+		transport:              transport,
+		clock:                  func() time.Time { return now },
+		activationOrigin:       "https://activation.test",
 		miniReelRegisterOrigin: "https://mini.test",
-		device:                model.DefaultDevice,
-		retryAttempts:         1,
+		device:                 model.DefaultDevice,
+		retryAttempts:          1,
 	}
 	shared := &DeviceProfile{
 		DeviceID: "catalog-device", InstallID: "catalog-install",
