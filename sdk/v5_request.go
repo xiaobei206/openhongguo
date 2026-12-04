@@ -31,7 +31,7 @@ func (c *Client) v5RequestWithBackup(ctx context.Context, p *DeviceProfile, meth
 		headers["Accept"] = "application/json"
 		if c.logger != nil {
 			c.logger.Printf("v5 request method=%s path=%s host=%s attempt=%d/%d body_bytes=%d",
-				method, strings.TrimPrefix(origin, "https://"), index+1, len(origins), len(body))
+				method, path, strings.TrimPrefix(origin, "https://"), index+1, len(origins), len(body))
 		}
 		raw, _, requestErr := c.doRaw(ctx, method, origin+path+"?"+query, headers, body)
 		if requestErr == nil {
