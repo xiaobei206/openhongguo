@@ -1079,9 +1079,9 @@ func TestParsePlaybackUnwrapsDynamicTypeOneGroup(t *testing.T) {
 				"video_meta": map[string]any{
 					"definition": "720p",
 					"codec_type": "h264",
-					"vwidth": 1280,
-					"vheight": 720,
-					"bitrate": 900000,
+					"vwidth":     1280,
+					"vheight":    720,
+					"bitrate":    900000,
 				},
 			},
 		},
