@@ -384,7 +384,7 @@ func readAnonymous(resp *Response) ([]byte, error) {
 		n, convErr := strconv.Atoi(code)
 		if convErr != nil {
 			if protocol.AuthCode(code, message) {
-				return nil, ErrAuthenticationRequired
+				return nil, &APIError{HTTPStatus: resp.StatusCode, Code: "auth_required", Message: "HTTP request failed"}
 			}
 			return nil, &CodeError{Message: message, Kind: protocol.Classify(0, message), HTTPStatus: resp.StatusCode}
 		}
