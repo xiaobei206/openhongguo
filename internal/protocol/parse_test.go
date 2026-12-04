@@ -1073,7 +1073,18 @@ func TestParsePlaybackUnwrapsDynamicTypeOneGroup(t *testing.T) {
 		"video_id":       "dynamic-video",
 		"media_type":     "video",
 		"video_duration": 12,
-		"video_list":     []any{},
+		"video_list": []any{
+			map[string]any{
+				"main_url": "https://media.invalid/dynamic.mp4",
+				"video_meta": map[string]any{
+					"definition": "720p",
+					"codec_type": "h264",
+					"vwidth": 1280,
+					"vheight": 720,
+					"bitrate": 900000,
+				},
+			},
+		},
 	}
 	raw, err := json.Marshal(map[string]any{
 		"code": 0,
