@@ -460,3 +460,14 @@ Open 的 `ShortRank` 使用同一个 `/reading/bookapi/bookmall/cell/change/v1/`
 
 CI 状态仍未改变：该 SHA 的 combined status 为空，Actions 最新可见完整成功仍是代码 SHA `35f9e094d7f753fbfa4ccbecaf7f688a999e6abd`。工作流 active、当前连接器无法 dispatch；在有实际运行结果之前不标记当前提交通过。
 
+### 12.12 VideoTab 取消与完整 query 字段回归
+
+后续对 VideoTab 的主备测试又补上两个专门断言：
+- `e31d4e55c472a2d43250ecbb47575e7eac828d95` — 请求期间取消 context 时只允许一次 transport 调用，返回 `context.Canceled`，不记录 host failover。
+- `143893be5aa616e048e5190bd0f2bca614241995` — 修整取消测试的换行转义。
+- `9a01a13fe443d3a791f4076fcee80e7bccbe7f2a` — 逐字段校验 VideoTab query：当前 App 版本、共享注册身份、ROM/设备类型、集 ID、`device_level=1`、`need_all_video_definition=true`、`need_mp4_align=false`、`use_os_player=false`、`video_platform=1024`、`source=0`；还特别断言 `from_video_id=` 是显式存在的空 query 项，而非意外省略。
+
+本节更新时，最新代码提交为 `9a01a13fe443d3a791f4076fcee80e7bccbe7f2a`；`sdk/series_v5_internal_test.go` 当前有 14 个测试函数，静态检索未发现重名。测试锁定的是本地请求契约和错误回退，不是上游真实 API 接受签名的证明。
+
+GitHub Checks 对该代码 SHA 仍无状态；最近的全平台成功运行仍对应 `35f9e094d7f753fbfa4ccbecaf7f688a999e6abd`。本地没有仓库 clone 运行环境，所以还未执行本地 `go test ./...` / `go vet ./...`。最新提交保持“已提交、CI 未验证”。
+
