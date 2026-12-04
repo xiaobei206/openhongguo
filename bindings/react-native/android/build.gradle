@@ -4,13 +4,13 @@ plugins {
 }
 
 group = 'dev.openhongguo'
-version = '1.0.5'
+version = '1.0.6'
 
 android {
   namespace "dev.openhongguo.reactnative"
   defaultConfig {
     versionCode 1
-    versionName "1.0.5"
+    versionName "1.0.6"
     // 原生代码按名字调用 gomobile 的 Java 类，App 混淆时必须保留。
     consumerProguardFiles 'consumer-rules.pro'
   }
