@@ -1,3 +1,11 @@
+## 1.0.7
+
+- Add an independent MiniReel playback identity with a dedicated Passport-style registration request, response envelope parsing, and best-effort activation; keep the catalog device profile and persistence untouched.
+- Cache the playback identity for two hours and serialize refreshes by identity generation so concurrent playback failures do not register duplicate identities.
+- On an empty playback response or playback business code 110001, refresh the MiniReel identity and retry the current route once before using the existing bounded shared-device fallback.
+- Invalidate the cached playback identity after a successful shared-device reset, so the next playback attempt cannot silently reuse the identity that just failed.
+- Add fake-server coverage for TTL and catalog isolation, concurrent refresh, route-local empty-response retry, 110001 retry, and the final bounded shared-device reset path. Dynamic remains ahead of the original Multi and Legacy compatibility fallbacks.
+
 ## 1.0.6
 
 - Align series-detail, short-ranking, and danmaku requests with the mapped native V5 signing and request metadata. Keep V3 signing scoped to the verified suggest route.
