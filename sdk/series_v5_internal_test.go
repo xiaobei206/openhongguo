@@ -255,8 +255,14 @@ func TestVideoTabRetriesTransientFailureOnBackup(t *testing.T) {
 		if req.Method != "GET" || u.Hostname() != wantHost || u.Path != protocol.PathVideoTab {
 			t.Fatalf("attempt %d = %s %s, want GET %s%s", i+1, req.Method, req.URL, wantHost, protocol.PathVideoTab)
 		}
-		if req.Body != nil && len(req.Body) != 0 {
-			t.Fatalf("attempt %d unexpectedly sent a body: %q", i+1, req.Body)
+		if req.Body != nil {
+			t.Fatalf("attempt %d body = %#v, want nil", i+1, req.Body)
+		}
+		if req.Headers["User-Agent"] != protocol.PlaybackUserAgent(profile.Device.OrDefault()) {
+			t.Errorf("attempt %d User-Agent = %q, want playback UA", i+1, req.Headers["User-Agent"])
+		}
+		if req.Headers["Accept"] != "application/json; charset=utf-8" {
+			t.Errorf("attempt %d Accept = %q, want application/json; charset=utf-8", i+1, req.Headers["Accept"])
 		}
 		q, err := url.ParseQuery(u.RawQuery)
 		if err != nil {
