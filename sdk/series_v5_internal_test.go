@@ -286,6 +286,37 @@ func TestVideoTabRetriesTransientFailureOnBackup(t *testing.T) {
 	}
 }
 
+func TestVideoTabDoesNotFailoverAuthenticationOrRateLimit(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		status int
+		want   error
+	}{
+		{name: "authentication", status: 401, want: ErrAuthenticationRequired},
+		{name: "rate limit", status: 429, want: ErrRateLimited},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			transport := &seriesDetailTestTransport{
+				respond: func(req *Request) (*Response, error) {
+					return &Response{
+						StatusCode: tc.status,
+						Headers:    map[string]string{"Content-Type": "application/json"},
+						Body:       []byte(`{"code":0,"message":"rejected"}`),
+					}, nil
+				},
+			}
+			client, profile := newSeriesDetailTestClient(t, transport, "")
+			_, err := client.resolveVideoTab(context.Background(), profile, "7100000000000312")
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("error = %v, want errors.Is(_, %v)", err, tc.want)
+			}
+			if len(transport.requests) != 1 {
+				t.Fatalf("HTTP %d made %d attempts; auth/rate-limit must not switch host", tc.status, len(transport.requests))
+			}
+		})
+	}
+}
+
 func TestV5RequestWithBackupUsesPrimaryThenResignsForBackup(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
