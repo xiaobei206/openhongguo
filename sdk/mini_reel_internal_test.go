@@ -60,7 +60,7 @@ func TestMiniReelIdentityCacheTTLAndCatalogIsolation(t *testing.T) {
 	transport := &miniReelTestTransport{}
 	c := &Client{
 		transport:              transport,
-		authProvider:            AnonymousProvider{},
+		authProvider:           AnonymousProvider{},
 		clock:                  func() time.Time { return now },
 		activationOrigin:       "https://activation.test",
 		miniReelRegisterOrigin: "https://mini.test",
