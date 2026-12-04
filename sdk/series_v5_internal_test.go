@@ -213,6 +213,79 @@ func TestSeriesRequestFallsBackToLegacyOnlyAfterEmptyV5Responses(t *testing.T) {
 	}
 }
 
+func TestVideoTabRetriesTransientFailureOnBackup(t *testing.T) {
+	transport := &seriesDetailTestTransport{
+		respond: func(req *Request) (*Response, error) {
+			u, err := url.Parse(req.URL)
+			if err != nil {
+				return nil, err
+			}
+			switch u.Hostname() {
+			case "api5-normal-sinfonlineb.fqnovel.com":
+				return &Response{StatusCode: 502, Headers: map[string]string{"Content-Type": "text/plain"}, Body: []byte("bad gateway")}, nil
+			case "api5-normal-sinfonlinea.fqnovel.com":
+				return &Response{StatusCode: 200, Headers: map[string]string{"Content-Type": "application/json"}, Body: []byte(`{"code":0,"data":{}}`)}, nil
+			default:
+				t.Fatalf("unexpected VideoTab host %q", u.Hostname())
+				return nil, nil
+			}
+		},
+	}
+	client, profile := newSeriesDetailTestClient(t, transport, "")
+	var logs bytes.Buffer
+	client.logger = log.New(&logs, "", 0)
+
+	const episodeID = "7100000000000312"
+	raw, err := client.resolveVideoTab(context.Background(), profile, episodeID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(raw, []byte(`"code":0`)) {
+		t.Fatalf("response = %s", raw)
+	}
+	if len(transport.requests) != 2 {
+		t.Fatalf("requests = %d, want VideoTab primary + backup", len(transport.requests))
+	}
+	for i, wantHost := range []string{"api5-normal-sinfonlineb.fqnovel.com", "api5-normal-sinfonlinea.fqnovel.com"} {
+		req := transport.requests[i]
+		u, err := url.Parse(req.URL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if req.Method != "GET" || u.Hostname() != wantHost || u.Path != protocol.PathVideoTab {
+			t.Fatalf("attempt %d = %s %s, want GET %s%s", i+1, req.Method, req.URL, wantHost, protocol.PathVideoTab)
+		}
+		if req.Body != nil && len(req.Body) != 0 {
+			t.Fatalf("attempt %d unexpectedly sent a body: %q", i+1, req.Body)
+		}
+		q, err := url.ParseQuery(u.RawQuery)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if q.Get("video_id") != episodeID || q.Get("video_id_type") != "0" {
+			t.Fatalf("attempt %d lost episode fields: %s", i+1, u.RawQuery)
+		}
+		for _, key := range []string{"Content-Type", "x-ss-stub", "Content-Encoding"} {
+			if headerValue(req.Headers, key) != "" {
+				t.Errorf("attempt %d bodyless GET contains %s", i+1, key)
+			}
+		}
+		for _, key := range []string{"x-khronos", "x-gorgon", "x-argus", "x-ladon", "x-helios", "x-medusa"} {
+			if headerValue(req.Headers, key) == "" {
+				t.Errorf("attempt %d missing %s", i+1, key)
+			}
+		}
+	}
+	for _, key := range []string{"x-argus", "x-medusa"} {
+		if transport.requests[0].Headers[key] == transport.requests[1].Headers[key] {
+			t.Errorf("VideoTab backup reused primary %s signature", key)
+		}
+	}
+	if !strings.Contains(logs.String(), "playback video_tab failover from=api5-normal-sinfonlineb.fqnovel.com to=api5-normal-sinfonlinea.fqnovel.com reason=http_5xx") {
+		t.Fatalf("missing VideoTab failover reason in diagnostics:\n%s", logs.String())
+	}
+}
+
 func TestV5RequestWithBackupUsesPrimaryThenResignsForBackup(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
