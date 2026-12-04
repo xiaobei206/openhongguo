@@ -25,14 +25,14 @@ const (
 type miniReelPlaybackFixture struct {
 	mu sync.Mutex
 
-	mode               string
+	mode                string
 	normalRegistrations int
-	miniRegistrations  int
-	videoTabCalls      int
-	singleCalls        int
-	dynamicCalls       int
-	multiCalls         int
-	legacyCalls        int
+	miniRegistrations   int
+	videoTabCalls       int
+	singleCalls         int
+	dynamicCalls        int
+	multiCalls          int
+	legacyCalls         int
 }
 
 func (f *miniReelPlaybackFixture) apiHandler(t *testing.T) http.Handler {
@@ -129,15 +129,15 @@ func newMiniReelRouteClient(t *testing.T, f *miniReelPlaybackFixture, resets int
 	t.Cleanup(mini.Close)
 
 	client, err := sdk.NewClient(sdk.Options{
-		Transport:            httptransport.New(),
-		ProfileStore:         memstore.New(),
-		APIOrigin:            api.URL,
-		RegisterOrigin:       api.URL,
-		ActivationOrigin:     api.URL,
-		DistributionOrigin:   api.URL,
+		Transport:              httptransport.New(),
+		ProfileStore:           memstore.New(),
+		APIOrigin:              api.URL,
+		RegisterOrigin:         api.URL,
+		ActivationOrigin:       api.URL,
+		DistributionOrigin:     api.URL,
 		MiniReelRegisterOrigin: mini.URL,
-		DeviceResets:         sdk.Int(resets),
-		Clock:                func() time.Time { return time.UnixMilli(1_800_000_000_123).UTC() },
+		DeviceResets:           sdk.Int(resets),
+		Clock:                  func() time.Time { return time.UnixMilli(1_800_000_000_123).UTC() },
 	})
 	if err != nil {
 		t.Fatal(err)
