@@ -484,3 +484,11 @@ GitHub Checks 对该代码 SHA 仍无状态；最近的全平台成功运行仍�
 
 Actions 仍没有当前代码提交的执行记录，最近的全平台成功 SHA 仍为 `35f9e094d7f753fbfa4ccbecaf7f688a999e6abd`。由于当前连接器无法触发工作流且本地无法 clone，新的测试保持“待 CI 实际执行”，不能称为已通过。
 
+
+
+### 12.14 v1.0.6 发布闸门与当前阻塞（2026-12-04）
+
+- 提交 `024e1d54fb0af8284ce3cf7a5a614b815f032a2f` 已将根目录 `.release-version` 从 `1.0.5` 改为 `1.0.6`，作为正式发布请求。核验时，Git tag `v1.0.6` 与对应 GitHub Release 均不存在；因此不能把版本号变更描述成已经发布。
+- `.github/workflows/prepare-release.yml` 仍存在且状态为 active。正常情况下，`.release-version` 的 main push 会触发发布构建；工作流负责 `make gen`、移动端构建、`make test`、Swift 测试、校验 SwiftPM checksum，并且只有 build job 成功后才会提交各端版本、推送 tag 和创建 Release。
+- 当前 GitHub 连接器在该提交之后查询 `workflow_dispatch` / push 运行结果为空；同样没有看到最新代码提交 `3f1eb0ced04c480277c0bf1566b2a58e9cf4fc2e` 的 CI 运行。最近一次确认完整 CI 成功仍为 `35f9e094d7f753fbfa4ccbecaf7f688a999e6abd`（[Actions run #47197319335](https://github.com/xiaobei206/openhongguo/actions/runs/47197319335)）。因此，后续新增测试虽已提交，但不能标记为 CI PASS。
+- 本次连接器公开的 GitHub Actions 工具只有读取与重跑已有作业能力，没有启动新的 `workflow_dispatch` 的写操作；本地执行环境也无法解析 `github.com`，不能据此声称本地 Go/多端测试通过。剩余的发布阻塞是：从 GitHub Actions 页面手动运行 **prepare release**，分支选 `main`、版本填 `1.0.6`，并将 `dry_run` 设为 `false`。只有工作流实际构建和测试成功，才会自动生成正式 `v1.0.6` Release。不要只复用 v1.0.5 的资产，也不要将外部 registry 发布视为本次 GitHub Release 的默认步骤。
