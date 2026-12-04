@@ -61,6 +61,10 @@ jobs:
           fi
       - run: go vet ./...
       - run: go test ./...
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: bindings/mobile/core/go.mod
+          cache-dependency-path: bindings/mobile/core/go.sum
       - name: Test the nested mobile Go module
         working-directory: bindings/mobile/core
         run: |
