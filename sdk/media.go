@@ -122,7 +122,9 @@ func (c *Client) ResolvePlayback(ctx context.Context, episodeID string, opts Pla
 				c.logger.Printf("playback fallback from=videotab to=single reason=%s", playbackFallbackReason(tabErr))
 			}
 
-			playback, err := refreshMiniReelRoute("single", func() (*model.Playback, error) { return c.resolvePlaybackV5Model(ctx, p, protocol.PathPlaybackSingle, singleBody, episodeID) })
+			playback, err := refreshMiniReelRoute("single", func() (*model.Playback, error) {
+				return c.resolvePlaybackV5Model(ctx, p, protocol.PathPlaybackSingle, singleBody, episodeID)
+			})
 			if err != nil {
 				if !playbackCanFallback(err) {
 					return nil, err
@@ -130,7 +132,9 @@ func (c *Client) ResolvePlayback(ctx context.Context, episodeID string, opts Pla
 				if c.logger != nil {
 					c.logger.Printf("playback fallback from=single to=dynamic reason=%s", playbackFallbackReason(err))
 				}
-				playback, err = refreshMiniReelRoute("dynamic", func() (*model.Playback, error) { return c.resolvePlaybackV5Model(ctx, p, protocol.PathPlaybackDynamic, dynamicBody, episodeID) })
+				playback, err = refreshMiniReelRoute("dynamic", func() (*model.Playback, error) {
+					return c.resolvePlaybackV5Model(ctx, p, protocol.PathPlaybackDynamic, dynamicBody, episodeID)
+				})
 				if err != nil {
 					if !playbackCanFallback(err) {
 						return nil, err
@@ -138,7 +142,9 @@ func (c *Client) ResolvePlayback(ctx context.Context, episodeID string, opts Pla
 					if c.logger != nil {
 						c.logger.Printf("playback fallback from=dynamic to=multi reason=%s", playbackFallbackReason(err))
 					}
-					playback, err = refreshMiniReelRoute("multi", func() (*model.Playback, error) { return c.resolvePlaybackV5Model(ctx, p, protocol.PathPlaybackV5, multiBody, episodeID) })
+					playback, err = refreshMiniReelRoute("multi", func() (*model.Playback, error) {
+						return c.resolvePlaybackV5Model(ctx, p, protocol.PathPlaybackV5, multiBody, episodeID)
+					})
 					if err != nil {
 						if !playbackCanFallback(err) {
 							return nil, err
