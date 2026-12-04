@@ -1105,3 +1105,41 @@ func TestParsePlaybackUnwrapsDynamicTypeOneGroup(t *testing.T) {
 		t.Fatalf("playback = %+v", pb)
 	}
 }
+
+func TestParsePlaybackChecksNextGroupWhenDynamicGroupOmitsEpisode(t *testing.T) {
+	const episodeID = "7100000000000318"
+	model := map[string]any{
+		"video_id": "compat-video",
+		"media_type": "video",
+		"video_list": []any{
+			map[string]any{
+				"main_url": "https://media.invalid/compat.mp4",
+				"video_meta": map[string]any{
+					"definition": "720p",
+					"codec_type": "h264",
+					"vwidth": 1280,
+					"vheight": 720,
+					"bitrate": 900000,
+				},
+			},
+		},
+	}
+	row := map[string]any{"video_model": model}
+	raw, err := json.Marshal(map[string]any{
+		"code": 0,
+		"data": map[string]any{
+			"1": map[string]any{"7100000000000999": row},
+			"1004": map[string]any{episodeID: row},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pb, err := ParsePlayback(raw, episodeID)
+	if err != nil {
+		t.Fatalf("ParsePlayback fallback group: %v", err)
+	}
+	if pb == nil || pb.VideoID != "compat-video" || len(pb.Streams) != 1 {
+		t.Fatalf("playback = %+v", pb)
+	}
+}
