@@ -235,7 +235,7 @@ func (c *Client) resolvePlaybackFallback(ctx context.Context, p *DeviceProfile, 
 		}
 		headers := map[string]string{
 			"User-Agent": protocol.PlaybackUserAgent(c.deviceOf(p)),
-			"Accept":     "application/json",
+			"Accept"    : "application/json",
 		}
 		body, _, requestErr := c.doRaw(ctx, "GET", rawURL, headers, nil)
 		if err := ctx.Err(); err != nil {
@@ -443,7 +443,7 @@ func (c *Client) resolveVideoTab(ctx context.Context, p *DeviceProfile, episodeI
 		delete(signed, "Content-Encoding")
 		headers := map[string]string{
 			"User-Agent": protocol.PlaybackUserAgent(c.deviceOf(p)),
-			"Accept":     "application/json; charset=utf-8",
+			"Accept"    : "application/json; charset=utf-8",
 		}
 		for name, value := range signed {
 			headers[name] = value
