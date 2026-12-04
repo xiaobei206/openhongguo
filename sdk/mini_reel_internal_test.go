@@ -107,12 +107,12 @@ func TestMiniReelIdentityCacheTTLAndCatalogIsolation(t *testing.T) {
 func TestMiniReelConcurrentRefreshRegistersOnlyOncePerGeneration(t *testing.T) {
 	transport := &miniReelTestTransport{}
 	c := &Client{
-		transport:             transport,
-		clock:                 func() time.Time { return time.Unix(1_800_000_000, 0).UTC() },
-		activationOrigin:      "https://activation.test",
+		transport:              transport,
+		clock:                  func() time.Time { return time.Unix(1_800_000_000, 0).UTC() },
+		activationOrigin:       "https://activation.test",
 		miniReelRegisterOrigin: "https://mini.test",
-		device:                model.DefaultDevice,
-		retryAttempts:         1,
+		device:                 model.DefaultDevice,
+		retryAttempts:          1,
 	}
 	shared := &DeviceProfile{DeviceID: "catalog-device", InstallID: "catalog-install", CDID: "catalog-cdid"}
 	_, failedGeneration, err := c.playbackIdentityProfile(context.Background(), shared, false, 0)
