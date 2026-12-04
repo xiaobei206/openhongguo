@@ -2,6 +2,7 @@ package sdk_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -24,8 +25,11 @@ type devicePerRequest struct {
 	playbacks         int
 	singleCalls       int
 	multiCalls        int
+	dynamicCalls      int
 	videoTabCalls     int
 	legacyCalls       int
+	dynamicResponse   []byte
+	singleUnavailable bool
 	emptyFor          int
 	rejectFor         int
 	rejectPlaybackFor int
@@ -57,6 +61,10 @@ func (s *devicePerRequest) handler(t *testing.T) http.Handler {
 			s.playbacks++
 			if r.Header.Get("Content-Encoding") == "gzip" {
 				s.singleCalls++
+				if s.singleUnavailable {
+					http.NotFound(w, r)
+					return
+				}
 			} else {
 				s.legacyCalls++
 			}
@@ -68,6 +76,13 @@ func (s *devicePerRequest) handler(t *testing.T) http.Handler {
 				return
 			}
 			_, _ = w.Write(clear)
+		case protocol.PathPlaybackDynamic:
+			s.dynamicCalls++
+			if len(s.dynamicResponse) > 0 {
+				_, _ = w.Write(s.dynamicResponse)
+				return
+			}
+			http.NotFound(w, r)
 		case protocol.PathPlaybackV5:
 			s.multiCalls++
 			http.NotFound(w, r)
@@ -120,6 +135,58 @@ func resetClient(t *testing.T, h http.Handler, resets *int) (*sdk.Client, *syncL
 		t.Fatal(err)
 	}
 	return client, logs
+}
+
+func TestResolvePlaybackUsesDynamicAfterSingleRouteUnavailable(t *testing.T) {
+	const episodeID = "7100000000000401"
+	videoModel := map[string]any{
+		"status":         10,
+		"video_id":       "dynamic-route-video",
+		"media_type":     "video",
+		"video_duration": 18,
+		"video_list": []any{
+			map[string]any{
+				"main_url": "https://media.invalid/dynamic-route.mp4",
+				"video_meta": map[string]any{
+					"definition": "720p",
+					"codec_type": "h264",
+					"vwidth":     1280,
+					"vheight":    720,
+					"bitrate":    900000,
+				},
+			},
+		},
+	}
+	dynamicResponse, err := json.Marshal(map[string]any{
+		"code": 0,
+		"data": map[string]any{
+			"1": map[string]any{
+				episodeID: map[string]any{"video_model": videoModel},
+			},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	server := &devicePerRequest{
+		singleUnavailable: true,
+		dynamicResponse:   dynamicResponse,
+	}
+	client, _ := resetClient(t, server.handler(t), sdk.Int(0))
+	playback, err := client.ResolvePlayback(context.Background(), episodeID, sdk.PlaybackOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if playback == nil || playback.VideoID != "dynamic-route-video" || len(playback.Streams) != 1 {
+		t.Fatalf("playback = %+v", playback)
+	}
+	if server.videoTabCalls != 1 || server.singleCalls != 1 || server.dynamicCalls != 1 {
+		t.Fatalf("route counts: video_tab=%d single=%d dynamic=%d", server.videoTabCalls, server.singleCalls, server.dynamicCalls)
+	}
+	if server.multiCalls != 0 || server.legacyCalls != 0 {
+		t.Fatalf("playback should stop after Dynamic success: multi=%d legacy=%d", server.multiCalls, server.legacyCalls)
+	}
 }
 
 func TestEmptyPlaybackMovesToFreshDevice(t *testing.T) {
