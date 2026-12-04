@@ -438,3 +438,10 @@ Open 的 `ShortRank` 使用同一个 `/reading/bookapi/bookmall/cell/change/v1/`
 
 最新 CI 证据没有变化：GitHub Actions 仍只可见代码 SHA `35f9e094d7f753fbfa4ccbecaf7f688a999e6abd` 的完整成功运行；对 `dc467bd851cd0bb224b3cb14ffb10f97f38204d2` 的 combined status 为空，也没有相应新 Actions run。因此不要把最近的代码/测试标成 CI PASS。后续应先解决为什么新 main 提交没有可见 CI 运行，再继续以实际运行结果修复。
 
+### 12.10 错误分类兼容性测试与 CI 当前阻塞
+
+- `96d60fdacbf08822e8389523dbd481a12b7f73b9` 新增断言：HTTP 401/403 仍是不可重试的认证错误；HTTP 429 仍通过原有 `Retryable` 机制标为可重试限流。该测试针对上轮把 HTTP 状态保存在 `APIError` 后可能改变调用方行为的风险。
+- `64121efd4eea48f87e5cbf207a7aa950329f055b` 只修正文档注释：`APIError.Code` 也可能是本地规范化的 `auth_required` / `rate_limited` 分类码，不总是直接来自服务端。
+- 本次文档同步前最新代码提交为 `96d60fdacbf08822e8389523dbd481a12b7f73b9`。该 SHA 的 combined status 为空；Actions 列表未出现新运行，最新完整成功仍是 `35f9e094d7f753fbfa4ccbecaf7f688a999e6abd`。
+- 已确认 `.github/workflows/ci.yml` 状态为 active，且 `main` 未启用分支保护；这不能解释为何最近的提交没有 Actions run。当前可用的 GitHub 连接器只提供工作流读取和部分重跑能力，没有启动新 `workflow_dispatch` 的写接口，所以我无法从此连接器直接为当前 SHA 触发完整工作流。源码通过静态复核，但未编译、未执行本地 Go 测试；最新提交应保持 **CI 未验证** 标记。
+
