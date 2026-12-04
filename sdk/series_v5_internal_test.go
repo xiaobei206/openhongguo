@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"log"
 	"net/url"
 	"strings"
 	"testing"
@@ -294,6 +295,42 @@ func TestV5RequestWithBackupUsesPrimaryThenResignsForBackup(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestV5RequestWithBackupLogsCorrectAttemptFields(t *testing.T) {
+	transport := &seriesDetailTestTransport{
+		respond: func(req *Request) (*Response, error) {
+			u, err := url.Parse(req.URL)
+			if err != nil {
+				return nil, err
+			}
+			if u.Hostname() == "api5-normal-sinfonlinea.fqnovel.com" {
+				return &Response{StatusCode: 502, Headers: map[string]string{"Content-Type": "text/plain"}, Body: []byte("bad gateway")}, nil
+			}
+			return &Response{StatusCode: 200, Headers: map[string]string{"Content-Type": "application/json"}, Body: []byte(`{"code":0,"data":{}}`)}, nil
+		},
+	}
+	client, profile := newSeriesDetailTestClient(t, transport, "")
+	var logs bytes.Buffer
+	client.logger = log.New(&logs, "", 0)
+
+	_, err := client.v5RequestWithBackup(context.Background(), profile, "GET", protocol.PathRankCells,
+		protocol.PlaybackShortRankPairs(client.identity(profile), "human", "", protocol.ShortCursor{}), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := logs.String()
+	for _, want := range []string{
+		"method=GET path=" + protocol.PathRankCells + " host=api5-normal-sinfonlinea.fqnovel.com attempt=1/2 body_bytes=0",
+		"method=GET path=" + protocol.PathRankCells + " host=api3-normal-sinfonlinea.fqnovel.com attempt=2/2 body_bytes=0",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("diagnostic logs missing %q:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "%!") || strings.Contains(got, "MISSING") {
+		t.Fatalf("diagnostic log formatting error:\n%s", got)
 	}
 }
 
