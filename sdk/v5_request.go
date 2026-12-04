@@ -33,9 +33,17 @@ func (c *Client) v5RequestWithBackup(ctx context.Context, p *DeviceProfile, meth
 			c.logger.Printf("v5 request method=%s path=%s host=%s attempt=%d/%d body_bytes=%d",
 				method, path, strings.TrimPrefix(origin, "https://"), index+1, len(origins), len(body))
 		}
-		raw, _, requestErr := c.doRaw(ctx, method, origin+path+"?"+query, headers, body)
+		raw, statusCode, requestErr := c.doRaw(ctx, method, origin+path+"?"+query, headers, body)
 		if requestErr == nil {
+			if c.logger != nil {
+				c.logger.Printf("v5 response method=%s path=%s host=%s http_status=%d result=ok response_bytes=%d",
+					method, path, strings.TrimPrefix(origin, "https://"), statusCode, len(raw))
+			}
 			return raw, nil
+		}
+		if c.logger != nil {
+			c.logger.Printf("v5 response method=%s path=%s host=%s http_status=%d result=error error_type=%T",
+				method, path, strings.TrimPrefix(origin, "https://"), statusCode, requestErr)
 		}
 		lastErr = requestErr
 		// A transport can fail because the caller cancelled its context. Do not
