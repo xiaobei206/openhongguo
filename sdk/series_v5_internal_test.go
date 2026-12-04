@@ -834,3 +834,46 @@ func TestV5RequestWithBackupDoesNotRetryAuthenticationFailures(t *testing.T) {
 		t.Fatalf("authentication diagnostics lost the HTTP status:\n%s", logs.String())
 	}
 }
+
+func TestPlaybackDynamicRouteUsesV5SignerAndDedicatedEndpoint(t *testing.T) {
+	const episodeID = "7100000000000317"
+	transport := &seriesDetailTestTransport{
+		respond: func(req *Request) (*Response, error) {
+			return &Response{
+				StatusCode: 200,
+				Headers:    map[string]string{"Content-Type": "application/json"},
+				Body:       []byte(`{"code":0,"data":{}}`),
+			}, nil
+		},
+	}
+	client, profile := newSeriesDetailTestClient(t, transport, "https://playback-test.example")
+	body, err := protocol.PlaybackDynamicBodyFor(episodeID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.resolvePlaybackV5Route(context.Background(), profile, protocol.PathPlaybackDynamic, body); err != nil {
+		t.Fatal(err)
+	}
+	if len(transport.requests) != 1 {
+		t.Fatalf("requests = %d, want one", len(transport.requests))
+	}
+	req := transport.requests[0]
+	u, err := url.Parse(req.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if req.Method != "POST" || u.Path != protocol.PathPlaybackDynamic {
+		t.Fatalf("request = %s %s", req.Method, u.Path)
+	}
+	if !bytes.Equal(req.Body, body) {
+		t.Fatal("Dynamic request body changed after signing")
+	}
+	if req.Headers["Content-Encoding"] != "gzip" || req.Headers["User-Agent"] != protocol.PlaybackUserAgent(profile.Device.OrDefault()) {
+		t.Fatalf("Dynamic headers missing gzip/native UA: %#v", req.Headers)
+	}
+	for _, key := range []string{"x-khronos", "x-gorgon", "x-argus", "x-ladon", "x-helios", "x-medusa", "x-ss-stub"} {
+		if req.Headers[key] == "" {
+			t.Errorf("Dynamic V5 signature missing %q", key)
+		}
+	}
+}
