@@ -324,7 +324,7 @@ func TestVideoTabDoesNotFailoverAfterCancellation(t *testing.T) {
 		t.Fatalf("cancelled VideoTab request made %d attempts, want one", len(transport.requests))
 	}
 	if strings.Contains(logs.String(), "playback video_tab failover") {
-		t.Fatalf("VideoTab logged failover after cancellation:\\n%s", logs.String())
+		t.Fatalf("VideoTab logged failover after cancellation:\n%s", logs.String())
 	}
 }
 
