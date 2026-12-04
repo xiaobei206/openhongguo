@@ -413,7 +413,7 @@ func (c *Client) resolveVideoTab(ctx context.Context, p *DeviceProfile, episodeI
 		}
 		if c.logger != nil {
 			c.logger.Printf("playback video_tab attempt=%d/%d host=%s signer=v5 profile=shared-device body=none signing_digest=md5(empty)",
-				index+1, len(origins), origin)
+				index+1, len(origins), strings.TrimPrefix(origin, "https://"))
 		}
 		raw, _, requestErr := c.doRaw(ctx, "GET", origin+protocol.PathVideoTab+"?"+query, headers, nil)
 		if requestErr == nil && len(raw) > 0 {
