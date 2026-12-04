@@ -413,3 +413,11 @@ Open 的 `ShortRank` 使用同一个 `/reading/bookapi/bookmall/cell/change/v1/`
 
 本节写入时，最新已观察到的代码提交为 `081b198149d571082d86fecfdea40c1029864881`；当前可见的 GitHub Actions 仍没有执行这一批后续代码的完整工作流。最近一次通过的全平台测试仍是 `35f9e094d7f753fbfa4ccbecaf7f688a999e6abd`，其后所有新改动保持“已提交、未由 CI 验证”的状态。
 
+### 12.8 当前主线状态复核
+
+- 当前主线 HEAD 为 `532f6daf26ae295c4c3303df034407e97b75efcb`。最近的行为改动仍以第 12.5–12.7 节所列 VideoTab 回退、HTTP 状态保真和结构化错误日志为准；`8c6199c317b903ce9acf64e27c76fbb1b17b9a5e` 只让 VideoTab 的注释准确反映回退边界，`532f6daf26ae295c4c3303df034407e97b75efcb` 则确保业务码日志回归测试在文件中只定义一次。
+- 主备请求器与 VideoTab 请求路径现在都把认证/限流视为不切换 host 的错误；只在空响应、传输错误、HTTP 5xx、指定临时业务码或路由不存在时尝试备用 host。各路径的 host 顺序并不相同，尤其 VideoTab 使用 B → A；不应为“复用”而把 VideoTab 改成通用 api5 → api3 路线。
+- `sdk/client.go` 对 HTTP 错误与业务 JSON 错误均保留可用的 `HTTPStatus`；诊断日志仅记录错误类型/分类、状态和业务码，不记录 `CodeError.Message`、查询串或签名值。
+- 当前最新代码仍没有可见的全平台 CI 运行。唯一确认通过的运行是 [Actions #47197319335](https://github.com/xiaobei206/openhongguo/actions/runs/47197319335)，其代码 SHA 为 `35f9e094d7f753fbfa4ccbecaf7f688a999e6abd`；它不包含本节之后的代码与测试。
+- 执行环境不能直接连接 GitHub 克隆仓库，因此本轮没有本地执行 `go test ./...`、`go vet ./...` 或 `gofmt`。不要把源码静态复核等同于编译通过；后续应先让 CI 实际执行当前 SHA，再据结果修复。
+
