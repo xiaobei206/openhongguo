@@ -287,7 +287,7 @@ func TestV5RequestWithBackupUsesPrimaryThenResignsForBackup(t *testing.T) {
 				if !bytes.Equal(req.Body, tc.body) {
 					t.Fatalf("attempt %d body = %q, want %q", i+1, req.Body, tc.body)
 				}
-				if tc.body == nil && (req.Headers["Content-Type"] != "" || req.Headers["x-ss-stub"] != "") {
+				if tc.body == nil && (req.Headers["Content-Type"] != "" || req.Headers["x-ss-stub"] != "" || req.Headers["Content-Encoding"] != "") {
 					t.Fatalf("bodyless V5 GET has body headers: %v", req.Headers)
 				}
 				if tc.body != nil && (req.Headers["Content-Type"] != "application/json; charset=utf-8" || req.Headers["x-ss-stub"] == "") {
@@ -406,6 +406,23 @@ func TestV5RequestWithBackupKeepsCustomOriginIsolated(t *testing.T) {
 	u, _ := url.Parse(transport.requests[0].URL)
 	if u.Hostname() != "custom-api.example" {
 		t.Fatalf("custom API origin was not preserved: %s", transport.requests[0].URL)
+	}
+}
+
+func TestV5RequestWithBackupDoesNotRetryRateLimit(t *testing.T) {
+	transport := &seriesDetailTestTransport{
+		respond: func(req *Request) (*Response, error) {
+			return &Response{StatusCode: 429, Headers: map[string]string{"Content-Type": "application/json"}, Body: []byte(`{"code":"rate_limited","message":"slow down"}`)}, nil
+		},
+	}
+	client, profile := newSeriesDetailTestClient(t, transport, "")
+	_, err := client.v5RequestWithBackup(context.Background(), profile, "GET", protocol.PathRankCells,
+		protocol.PlaybackShortRankPairs(client.identity(profile), "human", "", protocol.ShortCursor{}), nil)
+	if !errors.Is(err, ErrRateLimited) {
+		t.Fatalf("error = %v, want rate limit", err)
+	}
+	if len(transport.requests) != 1 {
+		t.Fatalf("rate-limited request made %d attempts, want 1", len(transport.requests))
 	}
 }
 
