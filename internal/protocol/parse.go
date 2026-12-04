@@ -743,7 +743,8 @@ func parseSeriesPayload(payload wireSeriesPayload) (*model.Series, []model.Episo
 // ParsePlayback reads a video_model response into a media model.
 //
 // TTVideoEngine 模型位于旧响应的 data.video_model，或 V5 响应的
-// data["1004"][episodeID].video_model / data[episodeID].video_model。
+// data["1"][episodeID].video_model, data["1004"][episodeID].video_model
+// 或 data[episodeID].video_model。
 // A representation is marked protected when it carries encrypt_info,
 // gear_des_key, spade_a, kid, check_info, encryption_method, or encrypt=true.
 // Keys and per-segment check data are used only to set Protected; they are
@@ -761,7 +762,13 @@ func ParsePlayback(raw []byte, episodeID string) (*model.Playback, error) {
 		return nil, fmt.Errorf("playback code %s", env.Code.String())
 	}
 	entry := env.Data
-	if group, ok := entry["1004"]; ok {
+	if group, ok := entry["1"]; ok {
+		var grouped map[string]json.RawMessage
+		if err := json.Unmarshal(group, &grouped); err != nil {
+			return nil, fmt.Errorf("playback dynamic group is not an object: %w", err)
+		}
+		entry = grouped
+	} else if group, ok := entry["1004"]; ok {
 		var grouped map[string]json.RawMessage
 		if err := json.Unmarshal(group, &grouped); err != nil {
 			return nil, fmt.Errorf("playback group is not an object: %w", err)
