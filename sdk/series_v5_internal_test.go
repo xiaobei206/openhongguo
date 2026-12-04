@@ -364,7 +364,7 @@ func TestVideoTabRetriesUnavailableRouteOnBackup(t *testing.T) {
 			}
 			want := "playback video_tab failover from=api5-normal-sinfonlineb.fqnovel.com to=api5-normal-sinfonlinea.fqnovel.com reason=v5_route_unavailable"
 			if !strings.Contains(logs.String(), want) {
-				t.Fatalf("missing route failover diagnostic %q:\\n%s", want, logs.String())
+				t.Fatalf("missing route failover diagnostic %q:\n%s", want, logs.String())
 			}
 		})
 	}
