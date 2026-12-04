@@ -14,8 +14,9 @@ const (
 	// PathPlaybackSingle is the preferred single-episode route introduced in
 	// the current mobile playback flow.
 	PathPlaybackSingle = "/novel/player/video_model/v1/"
-	// PathPlaybackV5 is the compatibility multi-model route. dr_scene is in the
-	// signed request body, not a path segment.
+	// PathPlaybackDynamic is the dedicated Dynamic player endpoint.
+	PathPlaybackDynamic = "/novel/player/multi_video_model/player/v1/"
+	// PathPlaybackV5 is the older multi-model compatibility route.
 	PathPlaybackV5      = "/novel/player/multi_video_model/v1/"
 	PathVideoTab        = "/reading/bookapi/video_tab/video_model/v1/"
 	PlaybackVersionCode = 74332
@@ -162,6 +163,32 @@ func PlaybackV5BodyFor(episodeID string, contentType model.ContentType) ([]byte,
 		},
 		"mixed_video_id_map": map[string][]string{strconv.Itoa(int(contentType)): {episodeID}},
 		"dr_scene":           "player",
+	})
+	if err != nil {
+		return nil, err
+	}
+	return gzipPlaybackBody(body)
+}
+
+// PlaybackDynamicBodyFor builds the dedicated Dynamic request (MGetVideoModelV2Request).
+// It is distinct from the compatibility multi-model request: the scene is in
+// the URL, the mixed map is keyed by "1", and video_id/content_type are omitted.
+func PlaybackDynamicBodyFor(episodeID string) ([]byte, error) {
+	body, err := jsonMarshal(map[string]any{
+		"biz_param": map[string]any{
+			"detail_page_version":       0,
+			"device_level":              1,
+			"disable_digg_stat":         false,
+			"disable_video_relate_book": false,
+			"need_all_video_definition": true,
+			"need_mp4_align":            false,
+			"use_os_player":             false,
+			"use_server_dns":            false,
+			"video_platform":            1024,
+			"caller_scene":              "player",
+		},
+		"dr_scene":           "player",
+		"mixed_video_id_map": map[string][]string{"1": {episodeID}},
 	})
 	if err != nil {
 		return nil, err
