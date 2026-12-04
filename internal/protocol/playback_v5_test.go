@@ -237,3 +237,50 @@ func TestPlaybackShortRankPairsUseV5ProfileAndKeepCursor(t *testing.T) {
 		t.Fatalf("duplicate device identity fields: %#v", values)
 	}
 }
+
+func TestPlaybackDynamicBodyUsesDedicatedMGetVideoModelV2Shape(t *testing.T) {
+	const episodeID = "7100000000000317"
+	if PathPlaybackDynamic != "/novel/player/multi_video_model/player/v1/" {
+		t.Fatalf("dynamic path = %q", PathPlaybackDynamic)
+	}
+	body, err := PlaybackDynamicBodyFor(episodeID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader, err := gzip.NewReader(bytes.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := io.ReadAll(reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := reader.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	var payload map[string]json.RawMessage
+	if err := json.Unmarshal(decoded, &payload); err != nil {
+		t.Fatalf("dynamic body is not JSON: %v", err)
+	}
+	if string(payload["dr_scene"]) != `"player"` {
+		t.Fatalf("dr_scene = %s", payload["dr_scene"])
+	}
+	if len(payload["video_id"]) != 0 || len(payload["content_type"]) != 0 {
+		t.Fatalf("Dynamic must not carry top-level video_id/content_type: %s", decoded)
+	}
+	var mixed map[string][]string
+	if err := json.Unmarshal(payload["mixed_video_id_map"], &mixed); err != nil {
+		t.Fatal(err)
+	}
+	if len(mixed) != 1 || len(mixed["1"]) != 1 || mixed["1"][0] != episodeID {
+		t.Fatalf("mixed_video_id_map = %#v", mixed)
+	}
+	var biz map[string]any
+	if err := json.Unmarshal(payload["biz_param"], &biz); err != nil {
+		t.Fatal(err)
+	}
+	if biz["caller_scene"] != "player" || biz["device_level"] != float64(1) || biz["video_platform"] != float64(1024) || biz["need_all_video_definition"] != true {
+		t.Fatalf("Dynamic biz_param = %#v", biz)
+	}
+}
