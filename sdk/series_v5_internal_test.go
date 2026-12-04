@@ -303,6 +303,31 @@ func TestVideoTabRetriesTransientFailureOnBackup(t *testing.T) {
 	}
 }
 
+func TestVideoTabDoesNotFailoverAfterCancellation(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	transport := &seriesDetailTestTransport{
+		respond: func(req *Request) (*Response, error) {
+			cancel()
+			return nil, context.Canceled
+		},
+	}
+	client, profile := newSeriesDetailTestClient(t, transport, "")
+	var logs bytes.Buffer
+	client.logger = log.New(&logs, "", 0)
+
+	_, err := client.resolveVideoTab(ctx, profile, "7100000000000312")
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("error = %v, want context cancellation", err)
+	}
+	if len(transport.requests) != 1 {
+		t.Fatalf("cancelled VideoTab request made %d attempts, want one", len(transport.requests))
+	}
+	if strings.Contains(logs.String(), "playback video_tab failover") {
+		t.Fatalf("VideoTab logged failover after cancellation:\\n%s", logs.String())
+	}
+}
+
 func TestVideoTabDoesNotFailoverAuthenticationOrRateLimit(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
