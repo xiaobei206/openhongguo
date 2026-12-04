@@ -30,6 +30,12 @@ func TestReadAnonymousPreservesHTTPStatusOnTypedErrors(t *testing.T) {
 			if apiErr.HTTPStatus != tc.status {
 				t.Fatalf("HTTPStatus = %d, want %d", apiErr.HTTPStatus, tc.status)
 			}
+			if tc.status == 429 && !Retryable(err) {
+				t.Fatal("HTTP 429 lost the existing retryable rate-limit behavior")
+			}
+			if tc.status != 429 && Retryable(err) {
+				t.Fatalf("HTTP %d authentication error became retryable", tc.status)
+			}
 		})
 	}
 
