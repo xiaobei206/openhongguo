@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"net/url"
 	"strings"
@@ -325,6 +326,47 @@ func TestVideoTabRetriesTransientFailureOnBackup(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Errorf("VideoTab diagnostics missing %q:\n%s", want, got)
 		}
+	}
+}
+
+func TestVideoTabRetriesUnavailableRouteOnBackup(t *testing.T) {
+	for _, status := range []int{404, 405} {
+		t.Run(fmt.Sprintf("http_%d", status), func(t *testing.T) {
+			transport := &seriesDetailTestTransport{
+				respond: func(req *Request) (*Response, error) {
+					u, err := url.Parse(req.URL)
+					if err != nil {
+						return nil, err
+					}
+					if u.Hostname() == "api5-normal-sinfonlineb.fqnovel.com" {
+						return &Response{
+							StatusCode: status,
+							Headers:    map[string]string{"Content-Type": "text/plain"},
+							Body:       []byte("route unavailable"),
+						}, nil
+					}
+					return &Response{
+						StatusCode: 200,
+						Headers:    map[string]string{"Content-Type": "application/json"},
+						Body:       []byte(`{"code":0,"data":{}}`),
+					}, nil
+				},
+			}
+			client, profile := newSeriesDetailTestClient(t, transport, "")
+			var logs bytes.Buffer
+			client.logger = log.New(&logs, "", 0)
+
+			if _, err := client.resolveVideoTab(context.Background(), profile, "7100000000000312"); err != nil {
+				t.Fatal(err)
+			}
+			if len(transport.requests) != 2 {
+				t.Fatalf("HTTP %d made %d requests, want primary + backup", status, len(transport.requests))
+			}
+			want := "playback video_tab failover from=api5-normal-sinfonlineb.fqnovel.com to=api5-normal-sinfonlinea.fqnovel.com reason=v5_route_unavailable"
+			if !strings.Contains(logs.String(), want) {
+				t.Fatalf("missing route failover diagnostic %q:\\n%s", want, logs.String())
+			}
+		})
 	}
 }
 
