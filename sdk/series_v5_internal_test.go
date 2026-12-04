@@ -592,12 +592,12 @@ func TestV5RequestWithBackupUsesPrimaryThenResignsForBackup(t *testing.T) {
 					t.Fatalf("V5 POST is missing body headers: %v", req.Headers)
 				}
 			}
+			for _, key := range []string{"x-argus", "x-medusa"} {
+				if transport.requests[0].Headers[key] == transport.requests[1].Headers[key] {
+					t.Errorf("backup reused the primary %s signature", key)
+				}
+			}
 		})
-	}
-	for _, key := range []string{"x-argus", "x-medusa"} {
-		if transport.requests[0].Headers[key] == transport.requests[1].Headers[key] {
-			t.Errorf("backup reused the primary %s signature", key)
-		}
 	}
 }
 
