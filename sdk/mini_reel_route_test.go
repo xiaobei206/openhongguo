@@ -87,9 +87,6 @@ func (f *miniReelPlaybackFixture) apiHandler(t *testing.T) http.Handler {
 		case protocol.PathPlaybackV5:
 			f.multiCalls++
 			http.NotFound(w, r)
-		case protocol.PathPlayback:
-			f.legacyCalls++
-			http.NotFound(w, r)
 		case "/service/2/app_alert_check/":
 			_, _ = w.Write([]byte("{}"))
 		default:
