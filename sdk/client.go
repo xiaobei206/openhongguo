@@ -366,9 +366,9 @@ func readAnonymous(resp *Response) ([]byte, error) {
 	}
 	switch resp.StatusCode {
 	case 401, 403:
-		return nil, ErrAuthenticationRequired
+		return nil, &APIError{HTTPStatus: resp.StatusCode, Code: "auth_required", Message: "HTTP request failed"}
 	case 429:
-		return nil, ErrRateLimited
+		return nil, &APIError{HTTPStatus: resp.StatusCode, Code: "rate_limited", Message: "HTTP request failed"}
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return nil, &APIError{HTTPStatus: resp.StatusCode, Message: "HTTP request failed"}
@@ -386,15 +386,15 @@ func readAnonymous(resp *Response) ([]byte, error) {
 			if protocol.AuthCode(code, message) {
 				return nil, ErrAuthenticationRequired
 			}
-			return nil, &CodeError{Message: message, Kind: protocol.Classify(0, message)}
+			return nil, &CodeError{Message: message, Kind: protocol.Classify(0, message), HTTPStatus: resp.StatusCode}
 		}
 		kind := protocol.Classify(n, message)
 		return nil, &CodeError{
-			Code: n, Name: protocol.CodeName(n), Message: message, Kind: kind,
+			Code: n, Name: protocol.CodeName(n), Message: message, Kind: kind, HTTPStatus: resp.StatusCode,
 		}
 	}
 	if status := protocol.BaseStatus(body); protocol.DeviceRejected(status) {
-		return nil, &CodeError{Code: status, Name: "DEVICE_REJECTED", Kind: protocol.KindDeviceRejected}
+		return nil, &CodeError{Code: status, Name: "DEVICE_REJECTED", Kind: protocol.KindDeviceRejected, HTTPStatus: resp.StatusCode}
 	}
 	return body, nil
 }
