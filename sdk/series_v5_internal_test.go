@@ -281,8 +281,16 @@ func TestVideoTabRetriesTransientFailureOnBackup(t *testing.T) {
 			t.Errorf("VideoTab backup reused primary %s signature", key)
 		}
 	}
-	if !strings.Contains(logs.String(), "playback video_tab failover from=api5-normal-sinfonlineb.fqnovel.com to=api5-normal-sinfonlinea.fqnovel.com reason=http_5xx") {
-		t.Fatalf("missing VideoTab failover reason in diagnostics:\n%s", logs.String())
+	got := logs.String()
+	for _, want := range []string{
+		"playback video_tab attempt=1/2 host=api5-normal-sinfonlineb.fqnovel.com signer=v5",
+		"playback video_tab failover from=api5-normal-sinfonlineb.fqnovel.com to=api5-normal-sinfonlinea.fqnovel.com reason=http_5xx",
+		"playback video_tab attempt=2/2 host=api5-normal-sinfonlinea.fqnovel.com signer=v5",
+		"playback video_tab response host=api5-normal-sinfonlinea.fqnovel.com result=ok response_bytes=",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("VideoTab diagnostics missing %q:\n%s", want, got)
+		}
 	}
 }
 
