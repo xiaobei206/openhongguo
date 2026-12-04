@@ -40,6 +40,9 @@ type Options struct {
 	// RegisterOrigin 承载设备注册；为空时使用 App 的注册主机。
 	APIOrigin      string
 	RegisterOrigin string
+	// MiniReelRegisterOrigin 承载独立播放身份注册。自定义 API/注册 origin 的测试环境中，
+	// 默认关闭以避免意外访问真实服务；需测试该协议时显式指向本地 fake server。
+	MiniReelRegisterOrigin string
 	// ActivationOrigin 承载 /service/2/app_alert_check/；生产环境与 RegisterOrigin 不同。
 	// 为空时使用红果设备激活服务主机，测试可覆盖为本地服务。
 	ActivationOrigin string

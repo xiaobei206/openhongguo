@@ -13,7 +13,6 @@ import (
 )
 
 const (
-	miniReelRegisterOrigin = "https://log5-applog-lq.fqnovel.com"
 	miniReelIdentityTTL    = 2 * time.Hour
 )
 
@@ -64,6 +63,9 @@ func (c *Client) registerMiniReelIdentity(ctx context.Context, shared *DevicePro
 	if err := ctx.Err(); err != nil {
 		return protocol.MiniReelIdentity{}, err
 	}
+	if c.miniReelRegisterOrigin == "" {
+		return protocol.MiniReelIdentity{}, errors.New("MiniReel registration disabled for custom origins")
+	}
 	local, err := NewAnonymousDeviceProfile(rand.Reader, c.clock)
 	if err != nil {
 		return protocol.MiniReelIdentity{}, fmt.Errorf("generate MiniReel identity: %w", err)
@@ -80,7 +82,7 @@ func (c *Client) registerMiniReelIdentity(ctx context.Context, shared *DevicePro
 	if err != nil {
 		return protocol.MiniReelIdentity{}, err
 	}
-	raw, _, err := c.doRaw(ctx, "POST", miniReelRegisterOrigin+"/service/2/device_register/?"+req.Query, req.Headers, req.Body)
+	raw, _, err := c.doRaw(ctx, "POST", c.miniReelRegisterOrigin+"/service/2/device_register/?"+req.Query, req.Headers, req.Body)
 	if err != nil {
 		return protocol.MiniReelIdentity{}, fmt.Errorf("MiniReel device registration request failed: %w", err)
 	}

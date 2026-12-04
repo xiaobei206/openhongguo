@@ -50,6 +50,7 @@ type Client struct {
 	clock              func() time.Time
 	apiOrigin          string
 	registerOrigin     string
+	miniReelRegisterOrigin string
 	activationOrigin   string
 	distOrigin         string
 	// device 是新档案注册时使用的设备（Options.Device）。
@@ -91,6 +92,10 @@ func NewClient(opts Options) (*Client, error) {
 	if reg == "" {
 		reg = defaultRegisterOrigin
 	}
+	miniReg := strings.TrimRight(opts.MiniReelRegisterOrigin, "/")
+	if miniReg == "" && opts.APIOrigin == "" && opts.RegisterOrigin == "" && opts.ActivationOrigin == "" {
+		miniReg = miniReelRegisterOrigin
+	}
 	activation := strings.TrimRight(opts.ActivationOrigin, "/")
 	if activation == "" {
 		activation = defaultActivationOrigin
@@ -124,6 +129,7 @@ func NewClient(opts Options) (*Client, error) {
 		retryAttempts: attempts,
 		deviceResets:  resets,
 		transport:     transport, profileStore: opts.ProfileStore,
+		miniReelRegisterOrigin: miniReg,
 		signer:         opts.Signer,
 		playbackSigner: sign.NewPlaybackV5Signer(opts.Clock().UnixMilli()),
 		authProvider:   opts.AuthProvider,
