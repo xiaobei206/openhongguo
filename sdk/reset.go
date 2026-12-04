@@ -128,6 +128,7 @@ func (c *Client) resetDevice(ctx context.Context) error {
 		}
 		return err
 	}
+	c.invalidateMiniReelIdentity()
 	return nil
 }
 

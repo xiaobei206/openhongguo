@@ -146,3 +146,27 @@ func shouldRefreshMiniReel(err error) bool {
 	var code *CodeError
 	return errors.As(err, &code) && code.Code == 110001
 }
+
+func (c *Client) isMiniReelProfile(profile *DeviceProfile) bool {
+	if profile == nil {
+		return false
+	}
+	c.miniReelMu.Lock()
+	defer c.miniReelMu.Unlock()
+	return c.miniReelGeneration > 0 &&
+		c.miniReelIdentity.DeviceID != "" &&
+		profile.DeviceID == c.miniReelIdentity.DeviceID &&
+		profile.InstallID == c.miniReelIdentity.InstallID
+}
+
+// invalidateMiniReelIdentity prevents a shared-profile reset from reusing the
+// playback identity that just failed. It never mutates the catalog profile.
+func (c *Client) invalidateMiniReelIdentity() {
+	c.miniReelMu.Lock()
+	defer c.miniReelMu.Unlock()
+	if c.miniReelIdentity.DeviceID != "" || c.miniReelIdentity.InstallID != "" {
+		c.miniReelGeneration++
+	}
+	c.miniReelIdentity = protocol.MiniReelIdentity{}
+	c.miniReelExpires = time.Time{}
+}

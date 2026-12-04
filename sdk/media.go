@@ -73,20 +73,44 @@ func (c *Client) ResolvePlayback(ctx context.Context, episodeID string, opts Pla
 			playbackProfile = sharedProfile
 		}
 		p = playbackProfile
+		refreshMiniReelRoute := func(route string, call func() (*model.Playback, error)) (*model.Playback, error) {
+			playback, routeErr := call()
+			if miniErr != nil || !shouldRefreshMiniReel(routeErr) {
+				return playback, routeErr
+			}
+			refreshed, generation, refreshErr := c.playbackIdentityProfile(ctx, sharedProfile, true, miniGeneration)
+			if refreshErr != nil || generation == miniGeneration {
+				if c.logger != nil && refreshErr != nil {
+					c.logger.Printf("mini_reel_identity refresh failed route=%s error_type=%T", route, refreshErr)
+				}
+				return playback, routeErr
+			}
+			p = refreshed
+			miniGeneration = generation
+			if c.logger != nil {
+				c.logger.Printf("mini_reel_identity refreshed route=%s reason=%s", route, playbackFallbackReason(routeErr))
+			}
+			return call()
+		}
 		resolveRoutes := func() (*model.Playback, error) {
 			// Green Core 1.1.8 promotes the bodyless V5 video_tab route to the
 			// first attempt. Keep this endpoint-specific ordering while preserving
 			// the existing single, multi-model and legacy fallbacks.
-			tabRaw, tabErr := c.resolveVideoTab(ctx, p, episodeID)
-			if tabErr == nil && len(tabRaw) > 0 {
-				videoTabPlayback, parseErr := c.parsePlaybackWithFallback(ctx, p, tabRaw, episodeID)
-				if parseErr == nil {
-					if videoTabPlayback.Protected {
-						return videoTabPlayback, ErrDRMProtected
-					}
-					return videoTabPlayback, nil
+			videoTabPlayback, tabErr := refreshMiniReelRoute("video_tab", func() (*model.Playback, error) {
+				tabRaw, err := c.resolveVideoTab(ctx, p, episodeID)
+				if err != nil {
+					return nil, err
 				}
-				tabErr = parseErr
+				if len(tabRaw) == 0 {
+					return nil, ErrAnonymousLimited
+				}
+				return c.parsePlaybackWithFallback(ctx, p, tabRaw, episodeID)
+			})
+			if tabErr == nil && videoTabPlayback != nil {
+				if videoTabPlayback.Protected {
+					return videoTabPlayback, ErrDRMProtected
+				}
+				return videoTabPlayback, nil
 			}
 			if ctxErr := ctx.Err(); ctxErr != nil {
 				return nil, ctxErr
@@ -98,7 +122,7 @@ func (c *Client) ResolvePlayback(ctx context.Context, episodeID string, opts Pla
 				c.logger.Printf("playback fallback from=videotab to=single reason=%s", playbackFallbackReason(tabErr))
 			}
 
-			playback, err := c.resolvePlaybackV5Model(ctx, p, protocol.PathPlaybackSingle, singleBody, episodeID)
+			playback, err := refreshMiniReelRoute("single", func() (*model.Playback, error) { return c.resolvePlaybackV5Model(ctx, p, protocol.PathPlaybackSingle, singleBody, episodeID) })
 			if err != nil {
 				if !playbackCanFallback(err) {
 					return nil, err
@@ -106,7 +130,7 @@ func (c *Client) ResolvePlayback(ctx context.Context, episodeID string, opts Pla
 				if c.logger != nil {
 					c.logger.Printf("playback fallback from=single to=dynamic reason=%s", playbackFallbackReason(err))
 				}
-				playback, err = c.resolvePlaybackV5Model(ctx, p, protocol.PathPlaybackDynamic, dynamicBody, episodeID)
+				playback, err = refreshMiniReelRoute("dynamic", func() (*model.Playback, error) { return c.resolvePlaybackV5Model(ctx, p, protocol.PathPlaybackDynamic, dynamicBody, episodeID) })
 				if err != nil {
 					if !playbackCanFallback(err) {
 						return nil, err
@@ -114,29 +138,31 @@ func (c *Client) ResolvePlayback(ctx context.Context, episodeID string, opts Pla
 					if c.logger != nil {
 						c.logger.Printf("playback fallback from=dynamic to=multi reason=%s", playbackFallbackReason(err))
 					}
-					playback, err = c.resolvePlaybackV5Model(ctx, p, protocol.PathPlaybackV5, multiBody, episodeID)
+					playback, err = refreshMiniReelRoute("multi", func() (*model.Playback, error) { return c.resolvePlaybackV5Model(ctx, p, protocol.PathPlaybackV5, multiBody, episodeID) })
 					if err != nil {
 						if !playbackCanFallback(err) {
 							return nil, err
 						}
 						multiErr := err
-						legacyBody, bodyErr := protocol.PlaybackBody(episodeID)
-						if bodyErr != nil {
-							return nil, bodyErr
-						}
-						ticket := c.clock().UnixMilli()
-						query, headers := sign.SignPlaybackPOST(protocol.PathPlayback, protocol.DeviceQueryPairs(c.identity(p)), ticket, p.DeviceID, protocol.VersionName, legacyBody, nil)
-						raw, _, legacyErr := c.doRaw(ctx, "POST", c.apiOrigin+protocol.PathPlayback+"?"+query, anonymousHeaders(c, p, ticket, headers), legacyBody)
-						if ctxErr := ctx.Err(); ctxErr != nil {
-							return nil, ctxErr
-						}
-						if legacyErr != nil {
-							if playbackRouteUnavailable(legacyErr) {
-								return nil, multiErr
+						playback, err = refreshMiniReelRoute("legacy", func() (*model.Playback, error) {
+							legacyBody, bodyErr := protocol.PlaybackBody(episodeID)
+							if bodyErr != nil {
+								return nil, bodyErr
 							}
-							return nil, legacyErr
-						}
-						playback, err = c.parsePlaybackWithFallback(ctx, p, raw, episodeID)
+							ticket := c.clock().UnixMilli()
+							query, headers := sign.SignPlaybackPOST(protocol.PathPlayback, protocol.DeviceQueryPairs(c.identity(p)), ticket, p.DeviceID, protocol.VersionName, legacyBody, nil)
+							raw, _, legacyErr := c.doRaw(ctx, "POST", c.apiOrigin+protocol.PathPlayback+"?"+query, anonymousHeaders(c, p, ticket, headers), legacyBody)
+							if ctxErr := ctx.Err(); ctxErr != nil {
+								return nil, ctxErr
+							}
+							if legacyErr != nil {
+								if playbackRouteUnavailable(legacyErr) {
+									return nil, multiErr
+								}
+								return nil, legacyErr
+							}
+							return c.parsePlaybackWithFallback(ctx, p, raw, episodeID)
+						})
 						if err != nil {
 							return nil, err
 						}
@@ -150,18 +176,7 @@ func (c *Client) ResolvePlayback(ctx context.Context, episodeID string, opts Pla
 			return playback, nil
 		}
 
-		playback, routeErr := resolveRoutes()
-		if miniErr == nil && shouldRefreshMiniReel(routeErr) {
-			refreshed, generation, refreshErr := c.playbackIdentityProfile(ctx, sharedProfile, true, miniGeneration)
-			if refreshErr == nil && generation != miniGeneration {
-				p = refreshed
-				if c.logger != nil {
-					c.logger.Printf("mini_reel_identity refreshed after playback failure")
-				}
-				playback, routeErr = resolveRoutes()
-			}
-		}
-		return playback, routeErr
+		return resolveRoutes()
 	})
 }
 
@@ -352,7 +367,12 @@ func playbackCodecRank(codec string) int {
 // responses are retried once on the same identity before the caller advances
 // to the next route.
 func (c *Client) resolvePlaybackV5Route(ctx context.Context, p *DeviceProfile, path string, body []byte) ([]byte, error) {
-	for attempt := 0; attempt < 2; attempt++ {
+	attempts := 2
+	if c.isMiniReelProfile(p) {
+		// The caller refreshes the isolated identity and retries this route once.
+		attempts = 1
+	}
+	for attempt := 0; attempt < attempts; attempt++ {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
@@ -380,7 +400,7 @@ func (c *Client) resolvePlaybackV5Route(ctx context.Context, p *DeviceProfile, p
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return nil, ctxErr
 		}
-		if !errors.Is(err, ErrAnonymousLimited) || attempt == 1 {
+		if !errors.Is(err, ErrAnonymousLimited) || attempt+1 >= attempts {
 			return raw, err
 		}
 		if c.logger != nil {
