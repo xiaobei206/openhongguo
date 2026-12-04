@@ -46,7 +46,7 @@ func (c *Client) v5RequestWithBackup(ctx context.Context, p *DeviceProfile, meth
 		raw, _, requestErr := c.doRaw(ctx, method, origin+path+"?"+query, headers, body)
 		if requestErr == nil {
 			if c.logger != nil {
-				c.logger.Printf("v5 response method=%s path=%s host=%s http_status=2xx result=ok response_bytes=%d",
+				c.logger.Printf("v5 response method=%s path=%s host=%s http_status=2xx result=ok response_bytes=%d route=mobile_v5",
 					method, path, strings.TrimPrefix(origin, "https://"), len(raw))
 			}
 			return raw, nil
