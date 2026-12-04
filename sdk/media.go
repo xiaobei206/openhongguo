@@ -75,79 +75,79 @@ func (c *Client) ResolvePlayback(ctx context.Context, episodeID string, opts Pla
 		p = playbackProfile
 		resolveRoutes := func() (*model.Playback, error) {
 		// Green Core 1.1.8 promotes the bodyless V5 video_tab route to the
-		// first attempt. Keep this endpoint-specific ordering while preserving
-		// the existing single, multi-model and legacy fallbacks.
-		tabRaw, tabErr := c.resolveVideoTab(ctx, p, episodeID)
-		if tabErr == nil && len(tabRaw) > 0 {
-			videoTabPlayback, parseErr := c.parsePlaybackWithFallback(ctx, p, tabRaw, episodeID)
-			if parseErr == nil {
-				if videoTabPlayback.Protected {
-					return videoTabPlayback, ErrDRMProtected
+			// first attempt. Keep this endpoint-specific ordering while preserving
+			// the existing single, multi-model and legacy fallbacks.
+			tabRaw, tabErr := c.resolveVideoTab(ctx, p, episodeID)
+			if tabErr == nil && len(tabRaw) > 0 {
+				videoTabPlayback, parseErr := c.parsePlaybackWithFallback(ctx, p, tabRaw, episodeID)
+				if parseErr == nil {
+					if videoTabPlayback.Protected {
+						return videoTabPlayback, ErrDRMProtected
+					}
+					return videoTabPlayback, nil
 				}
-				return videoTabPlayback, nil
+				tabErr = parseErr
 			}
-			tabErr = parseErr
-		}
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			return nil, ctxErr
-		}
-		if tabErr != nil && !playbackCanFallback(tabErr) {
-			return nil, tabErr
-		}
-		if c.logger != nil {
-			c.logger.Printf("playback fallback from=videotab to=single reason=%s", playbackFallbackReason(tabErr))
-		}
-
-		playback, err := c.resolvePlaybackV5Model(ctx, p, protocol.PathPlaybackSingle, singleBody, episodeID)
-		if err != nil {
-			if !playbackCanFallback(err) {
-				return nil, err
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return nil, ctxErr
+			}
+			if tabErr != nil && !playbackCanFallback(tabErr) {
+				return nil, tabErr
 			}
 			if c.logger != nil {
-				c.logger.Printf("playback fallback from=single to=dynamic reason=%s", playbackFallbackReason(err))
+				c.logger.Printf("playback fallback from=videotab to=single reason=%s", playbackFallbackReason(tabErr))
 			}
-			playback, err = c.resolvePlaybackV5Model(ctx, p, protocol.PathPlaybackDynamic, dynamicBody, episodeID)
+
+			playback, err := c.resolvePlaybackV5Model(ctx, p, protocol.PathPlaybackSingle, singleBody, episodeID)
 			if err != nil {
 				if !playbackCanFallback(err) {
 					return nil, err
 				}
 				if c.logger != nil {
-					c.logger.Printf("playback fallback from=dynamic to=multi reason=%s", playbackFallbackReason(err))
+					c.logger.Printf("playback fallback from=single to=dynamic reason=%s", playbackFallbackReason(err))
 				}
-				playback, err = c.resolvePlaybackV5Model(ctx, p, protocol.PathPlaybackV5, multiBody, episodeID)
+				playback, err = c.resolvePlaybackV5Model(ctx, p, protocol.PathPlaybackDynamic, dynamicBody, episodeID)
 				if err != nil {
 					if !playbackCanFallback(err) {
 						return nil, err
 					}
-					multiErr := err
-					legacyBody, bodyErr := protocol.PlaybackBody(episodeID)
-					if bodyErr != nil {
-						return nil, bodyErr
+					if c.logger != nil {
+						c.logger.Printf("playback fallback from=dynamic to=multi reason=%s", playbackFallbackReason(err))
 					}
-					ticket := c.clock().UnixMilli()
-					query, headers := sign.SignPlaybackPOST(protocol.PathPlayback, protocol.DeviceQueryPairs(c.identity(p)), ticket, p.DeviceID, protocol.VersionName, legacyBody, nil)
-					raw, _, legacyErr := c.doRaw(ctx, "POST", c.apiOrigin+protocol.PathPlayback+"?"+query, anonymousHeaders(c, p, ticket, headers), legacyBody)
-					if ctxErr := ctx.Err(); ctxErr != nil {
-						return nil, ctxErr
-					}
-					if legacyErr != nil {
-						if playbackRouteUnavailable(legacyErr) {
-							return nil, multiErr
-						}
-						return nil, legacyErr
-					}
-					playback, err = c.parsePlaybackWithFallback(ctx, p, raw, episodeID)
+					playback, err = c.resolvePlaybackV5Model(ctx, p, protocol.PathPlaybackV5, multiBody, episodeID)
 					if err != nil {
-						return nil, err
+						if !playbackCanFallback(err) {
+							return nil, err
+						}
+						multiErr := err
+						legacyBody, bodyErr := protocol.PlaybackBody(episodeID)
+						if bodyErr != nil {
+							return nil, bodyErr
+						}
+						ticket := c.clock().UnixMilli()
+						query, headers := sign.SignPlaybackPOST(protocol.PathPlayback, protocol.DeviceQueryPairs(c.identity(p)), ticket, p.DeviceID, protocol.VersionName, legacyBody, nil)
+						raw, _, legacyErr := c.doRaw(ctx, "POST", c.apiOrigin+protocol.PathPlayback+"?"+query, anonymousHeaders(c, p, ticket, headers), legacyBody)
+						if ctxErr := ctx.Err(); ctxErr != nil {
+							return nil, ctxErr
+						}
+						if legacyErr != nil {
+							if playbackRouteUnavailable(legacyErr) {
+								return nil, multiErr
+							}
+							return nil, legacyErr
+						}
+						playback, err = c.parsePlaybackWithFallback(ctx, p, raw, episodeID)
+						if err != nil {
+							return nil, err
+						}
 					}
 				}
 			}
-		}
 
-		if playback.Protected {
-			return playback, ErrDRMProtected
-		}
-		return playback, nil
+			if playback.Protected {
+				return playback, ErrDRMProtected
+			}
+			return playback, nil
 		}
 
 		playback, routeErr := resolveRoutes()
