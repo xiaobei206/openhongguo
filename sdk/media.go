@@ -64,6 +64,16 @@ func (c *Client) ResolvePlayback(ctx context.Context, episodeID string, opts Pla
 			return nil, err
 		}
 
+		sharedProfile := p
+		playbackProfile, miniGeneration, miniErr := c.playbackIdentityProfile(ctx, sharedProfile, false, 0)
+		if miniErr != nil {
+			if c.logger != nil {
+				c.logger.Printf("mini_reel_identity unavailable; using shared playback identity: error_type=%T", miniErr)
+			}
+			playbackProfile = sharedProfile
+		}
+		p = playbackProfile
+		resolveRoutes := func() (*model.Playback, error) {
 		// Green Core 1.1.8 promotes the bodyless V5 video_tab route to the
 		// first attempt. Keep this endpoint-specific ordering while preserving
 		// the existing single, multi-model and legacy fallbacks.
@@ -138,6 +148,20 @@ func (c *Client) ResolvePlayback(ctx context.Context, episodeID string, opts Pla
 			return playback, ErrDRMProtected
 		}
 		return playback, nil
+		}
+
+		playback, routeErr := resolveRoutes()
+		if miniErr == nil && shouldRefreshMiniReel(routeErr) {
+			refreshed, generation, refreshErr := c.playbackIdentityProfile(ctx, sharedProfile, true, miniGeneration)
+			if refreshErr == nil && generation != miniGeneration {
+				p = refreshed
+				if c.logger != nil {
+					c.logger.Printf("mini_reel_identity refreshed after playback failure")
+				}
+				playback, routeErr = resolveRoutes()
+			}
+		}
+		return playback, routeErr
 	})
 }
 
