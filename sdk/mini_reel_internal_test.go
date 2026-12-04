@@ -60,6 +60,7 @@ func TestMiniReelIdentityCacheTTLAndCatalogIsolation(t *testing.T) {
 	transport := &miniReelTestTransport{}
 	c := &Client{
 		transport:              transport,
+		authProvider:            AnonymousProvider{},
 		clock:                  func() time.Time { return now },
 		activationOrigin:       "https://activation.test",
 		miniReelRegisterOrigin: "https://mini.test",
@@ -108,6 +109,7 @@ func TestMiniReelConcurrentRefreshRegistersOnlyOncePerGeneration(t *testing.T) {
 	transport := &miniReelTestTransport{}
 	c := &Client{
 		transport:              transport,
+		authProvider:            AnonymousProvider{},
 		clock:                  func() time.Time { return time.Unix(1_800_000_000, 0).UTC() },
 		activationOrigin:       "https://activation.test",
 		miniReelRegisterOrigin: "https://mini.test",
