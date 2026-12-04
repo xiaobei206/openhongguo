@@ -414,19 +414,19 @@ func TestVideoTabDoesNotFailoverAuthenticationOrRateLimit(t *testing.T) {
 	}{
 		{
 			name: "HTTP authentication", status: 401, body: `{"code":401,"message":"unauthorized"}`,
-			want: ErrAuthenticationRequired, wantLog: "http_status=401 result=error error_class=authentication_required",
+			want: ErrAuthenticationRequired, wantLog: "http_status=401 result=error error_type=*sdk.APIError error_class=authentication_required",
 		},
 		{
 			name: "HTTP rate limit", status: 429, body: `{"code":429,"message":"slow down"}`,
-			want: ErrRateLimited, wantLog: "http_status=429 result=error error_class=rate_limited",
+			want: ErrRateLimited, wantLog: "http_status=429 result=error error_type=*sdk.APIError error_class=rate_limited",
 		},
 		{
 			name: "business authentication", status: 200, body: `{"code":101108,"message":"login required"}`,
-			want: ErrAuthenticationRequired, wantLog: "http_status=200 result=error error_class=authentication_required api_code= business_code=101108 business_name=USER_NOT_LOGIN",
+			want: ErrAuthenticationRequired, wantLog: "http_status=200 result=error error_type=*sdk.CodeError error_class=authentication_required api_code= business_code=101108 business_name=USER_NOT_LOGIN",
 		},
 		{
 			name: "business rate limit", status: 200, body: `{"code":100,"message":"rate limit"}`,
-			want: ErrRateLimited, wantLog: "http_status=200 result=error error_class=rate_limited api_code= business_code=100 business_name=FAST_REJECT",
+			want: ErrRateLimited, wantLog: "http_status=200 result=error error_type=*sdk.CodeError error_class=rate_limited api_code= business_code=100 business_name=FAST_REJECT",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
