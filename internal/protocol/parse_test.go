@@ -1113,7 +1113,7 @@ func TestParsePlaybackChecksNextGroupWhenDynamicGroupOmitsEpisode(t *testing.T) 
 		"media_type": "video",
 		"video_list": []any{
 			map[string]any{
-				"main_url":   "https://media.invalid/compat.mp4",
+				"main_url": "https://media.invalid/compat.mp4",
 				"video_meta": map[string]any{
 					"definition": "720p",
 					"codec_type": "h264",
