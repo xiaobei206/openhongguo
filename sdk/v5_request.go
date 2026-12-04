@@ -38,6 +38,11 @@ func (c *Client) v5RequestWithBackup(ctx context.Context, p *DeviceProfile, meth
 			return raw, nil
 		}
 		lastErr = requestErr
+		// A transport can fail because the caller cancelled its context. Do not
+		// log a failover that cannot run, and preserve the cancellation error.
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return nil, ctxErr
+		}
 		if index+1 >= len(origins) || !v5BackupRetryable(requestErr) {
 			return nil, requestErr
 		}
