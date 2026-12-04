@@ -298,6 +298,32 @@ func TestV5RequestWithBackupUsesPrimaryThenResignsForBackup(t *testing.T) {
 	}
 }
 
+func TestV5RequestFailureClassDistinguishesFailureKinds(t *testing.T) {
+	tests := []struct {
+		name string
+		err  error
+		want string
+	}{
+		{name: "empty response", err: ErrAnonymousLimited, want: "empty_v5_response"},
+		{name: "cancelled", err: context.Canceled, want: "context_canceled"},
+		{name: "deadline", err: context.DeadlineExceeded, want: "deadline_exceeded"},
+		{name: "transport", err: ErrTransport, want: "transport_error"},
+		{name: "host unavailable", err: &APIError{HTTPStatus: 404}, want: "v5_route_unavailable"},
+		{name: "server error", err: &APIError{HTTPStatus: 502}, want: "http_5xx"},
+		{name: "rate limited", err: &APIError{HTTPStatus: 429}, want: "rate_limited"},
+		{name: "authentication", err: &APIError{HTTPStatus: 401}, want: "authentication_required"},
+		{name: "transient service code", err: &CodeError{Code: 101116}, want: "transient_service_code_101116"},
+		{name: "unclassified", err: errors.New("parser failed"), want: "other"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := v5RequestFailureClass(tc.err); got != tc.want {
+				t.Fatalf("v5RequestFailureClass(%v) = %q, want %q", tc.err, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestV5RequestWithBackupLogsCorrectAttemptFields(t *testing.T) {
 	transport := &seriesDetailTestTransport{
 		respond: func(req *Request) (*Response, error) {
