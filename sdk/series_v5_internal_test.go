@@ -479,52 +479,6 @@ func TestV5RequestWithBackupLogsBusinessCodeWithoutMessage(t *testing.T) {
 	}
 }
 
-func TestV5RequestWithBackupLogsBusinessCodeWithoutMessage(t *testing.T) {
-	transport := &seriesDetailTestTransport{
-		respond: func(req *Request) (*Response, error) {
-			u, err := url.Parse(req.URL)
-			if err != nil {
-				return nil, err
-			}
-			if u.Hostname() == "api5-normal-sinfonlinea.fqnovel.com" {
-				return &Response{
-					StatusCode: 200,
-					Headers:    map[string]string{"Content-Type": "application/json"},
-					Body:       []byte(`{"code":101116,"message":"service unavailable private detail"}`),
-				}, nil
-			}
-			return &Response{
-				StatusCode: 200,
-				Headers:    map[string]string{"Content-Type": "application/json"},
-				Body:       []byte(`{"code":0,"data":{}}`),
-			}, nil
-		},
-	}
-	client, profile := newSeriesDetailTestClient(t, transport, "")
-	var logs bytes.Buffer
-	client.logger = log.New(&logs, "", 0)
-
-	_, err := client.v5RequestWithBackup(context.Background(), profile, "GET", protocol.PathRankCells,
-		protocol.PlaybackShortRankPairs(client.identity(profile), "human", "", protocol.ShortCursor{}), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := logs.String()
-	for _, want := range []string{
-		"v5 response method=GET path=" + protocol.PathRankCells + " host=api5-normal-sinfonlinea.fqnovel.com http_status=200 result=error",
-		"error_class=transient_service_code_101116",
-		"business_code=101116 business_name=SERVICE_ERROR",
-		"v5 failover path=" + protocol.PathRankCells + " from=api5-normal-sinfonlinea.fqnovel.com to=api3-normal-sinfonlinea.fqnovel.com reason=transient_service_code_101116",
-	} {
-		if !strings.Contains(got, want) {
-			t.Errorf("diagnostic logs missing %q:\n%s", want, got)
-		}
-	}
-	if strings.Contains(got, "service unavailable private detail") {
-		t.Fatalf("diagnostics leaked the server message:\n%s", got)
-	}
-}
-
 func TestV5RequestWithBackupLogsCorrectAttemptFields(t *testing.T) {
 	transport := &seriesDetailTestTransport{
 		respond: func(req *Request) (*Response, error) {
