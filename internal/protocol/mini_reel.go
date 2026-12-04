@@ -63,9 +63,13 @@ func BuildMiniReelRegisterRequest(id MiniReelIdentity, now time.Time, seed []byt
 	ts := uint32(stamp / 1000)
 	versionCode := PlaybackVersionCode
 	oaid := map[string]any{
-		"req_id": id.CDID, "hw_id_version_code": "0", "take_ms": "6",
-		"is_track_limited": "false", "query_times": "1", "id": id.CDID,
-		"time": strconv.FormatInt(stamp-200, 10),
+		"req_id":             id.CDID,
+		"hw_id_version_code": "0",
+		"take_ms":            "6",
+		"is_track_limited":   "false",
+		"query_times":        "1",
+		"id":                 id.CDID,
+		"time":               strconv.FormatInt(stamp-200, 10),
 	}
 	header := map[string]any{
 		"aid": 8662,
@@ -164,24 +168,24 @@ func BuildMiniReelRegisterRequest(id MiniReelIdentity, now time.Time, seed []byt
 	bodyMD5 := md5.Sum(body)
 	headers := map[string]string{
 		"User-Agent": PlaybackUserAgent(d),
-		"Content-Type": "application/octet-stream;tt-data=a",
-		"Accept": "application/json; charset=utf-8,application/x-protobuf",
-		"Content-Encoding": "gzip",
-		"X-Tt-Request-Tag": "t=0;n=1",
-		"Log-Encode-Type": "gzip",
-		"Lc": "102",
-		"Sdk-Version": "2",
-		"Passport-Sdk-Version": "60755",
-		"Passport-Sdk-Settings": "device_transfer_s_0,device_transfer_ab_1",
-		"X-SS-DP": AID,
-		"X-Vc-Bdturing-Sdk-Version": "4.0.3.cn",
-		"X-Tt-Store-Region": "cn",
-		"X-Tt-Store-Region-Src": "did",
-		"X-Khronos": strconv.FormatUint(uint64(ts), 10),
-		"X-Argus": base64.StdEncoding.EncodeToString(miniReelLE32(ts)),
-		"X-SS-Req-Ticket": strconv.FormatInt(stamp, 10),
-		"X-SS-STUB": hex.EncodeToString(bodyMD5[:]),
-		"X-Gorgon": PassportGorgon(query, body, ts, nonce),
+		"Content-Type":               "application/octet-stream;tt-data=a",
+		"Accept":                     "application/json; charset=utf-8,application/x-protobuf",
+		"Content-Encoding":           "gzip",
+		"X-Tt-Request-Tag":           "t=0;n=1",
+		"Log-Encode-Type":            "gzip",
+		"Lc":                         "102",
+		"Sdk-Version":                "2",
+		"Passport-Sdk-Version":       "60755",
+		"Passport-Sdk-Settings":      "device_transfer_s_0,device_transfer_ab_1",
+		"X-SS-DP":                    AID,
+		"X-Vc-Bdturing-Sdk-Version":  "4.0.3.cn",
+		"X-Tt-Store-Region":          "cn",
+		"X-Tt-Store-Region-Src":      "did",
+		"X-Khronos":                  strconv.FormatUint(uint64(ts), 10),
+		"X-Argus":                    base64.StdEncoding.EncodeToString(miniReelLE32(ts)),
+		"X-SS-Req-Ticket":            strconv.FormatInt(stamp, 10),
+		"X-SS-STUB":                  hex.EncodeToString(bodyMD5[:]),
+		"X-Gorgon":                   PassportGorgon(query, body, ts, nonce),
 	}
 	return MiniReelRegisterRequest{Query: query, Headers: headers, Body: body}, nil
 }
