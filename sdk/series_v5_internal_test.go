@@ -349,11 +349,11 @@ func TestVideoTabDoesNotFailoverAuthenticationOrRateLimit(t *testing.T) {
 				t.Fatalf("%s made %d attempts; auth/rate-limit must not switch host", tc.name, len(transport.requests))
 			}
 			if !strings.Contains(logs.String(), tc.wantLog) {
-				t.Errorf("diagnostics missing %q:\\n%s", tc.wantLog, logs.String())
+				t.Errorf("diagnostics missing %q:\n%s", tc.wantLog, logs.String())
 			}
 			if strings.Contains(logs.String(), tc.body) || strings.Contains(logs.String(), "login required") ||
 				strings.Contains(logs.String(), "unauthorized") || strings.Contains(logs.String(), "slow down") {
-				t.Fatalf("diagnostics leaked business error details:\\n%s", logs.String())
+				t.Fatalf("diagnostics leaked business error details:\n%s", logs.String())
 			}
 		})
 	}
