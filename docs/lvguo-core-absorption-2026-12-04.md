@@ -521,3 +521,39 @@ Actions 仍没有当前代码提交的执行记录，最近的全平台成功 SH
 - Final tested code SHA `baf1f9525033d1828c0c555cbb19cd6e6e446112`；GitHub Actions [run #47266548019](https://github.com/xiaobei206/openhongguo/actions/runs/47266548019) **success**。Go job steps（gofmt、vet、`go test ./...`、nested mobile module tests、WASM vet）全部通过；Node job success。
 - 因此，Dynamic request contract/parser 初版 SHA `a79fe13` 的 run #47266167683 和包含完整 resolver route-order fake-server regression 的 SHA `baf1f95` 的 run #47266548019 均通过。OpenHongguo 后续文档提交不改变已验证代码。
 - Route identity policy remains distinct from Green: Open's bounded generic anonymous profile rotation happens after the route sequence exhausts on empty playback response (or immediately after playback 110001); Green's dedicated MiniReelDevice can be refreshed at an individual playback route. This is documented as a separate compatibility task, not claimed as fully migrated.
+
+## 2026-12-04 — MiniReel 独立播放身份实现进展与长期吸收清单
+
+- lvguo 参考版本仍以本文件前文记录的 `faa878c3c781b830c0781114751e5bb0f8dbbcdc` 为基准；MiniReel 注册实现参考 `core/src/upstream/content.rs`、`core/src/upstream/device.rs`、`core/src/sign/passport.rs`。
+- OpenHongguo Dynamic 路线已有完整请求/解析/路线顺序 fake-server regression，精确代码 SHA `baf1f9525033d1828c0c555cbb19cd6e6e446112` 的 Go/Node CI [#47266548019](https://github.com/xiaobei206/openhongguo/actions/runs/47266548019) 通过。此证据只覆盖 Dynamic，不覆盖之后的 MiniReel 变更。
+- MiniReel 新实现已进入 main，当前核对代码 SHA `8ac5264ce878f198e4e1c4031a28c46e84da314e`；对应 Actions [#47279800454](https://github.com/xiaobei206/openhongguo/actions/runs/47279800454) 在本节写入时仍运行中，不能标记通过。之前连续失败主要暴露 gofmt 与自定义测试 origin 误触真实注册端点；已修复/正在复核，不把中间失败 SHA 当作通过。
+- 新增独立 `protocol.MiniReelIdentity`、Passport TT envelope、Passport Gorgon、注册响应解包、客户端 2h TTL 缓存与 generation-aware 强制刷新；普通目录仍使用原始持久化 `DeviceProfile`。在空响应/播放业务码 110001 后，当前实现会对播放身份刷新一次并重跑现有播放路线；失败时保留旧 MiniReel identity/共享身份回退，并保留原有 bounded shared-profile reset。
+- 为隔离测试环境，`Options.MiniReelRegisterOrigin` 可以显式指定 fake endpoint；当调用方自定义 API/普通注册/激活 origin 且未配置 MiniReel origin 时，不访问生产 MiniReel 主机。这是测试隔离策略，不改变默认生产 origin。
+- `ParseRegister` 兼容注册响应的 `device_id_str/install_id_str` 与 `device_id/install_id` 字段，避免 MiniReel 兼容响应因字段别名而被误判为空身份。
+
+### MiniReel 当前成熟度
+
+| 层级 | 状态 |
+|---|---|
+| 独立协议构造、加密/解密、Gorgon 与响应字段 fixtures | 已写入；精确 SHA CI 待确认 |
+| Client 注册/激活与播放身份隔离 | 已实现初版；CI/回归测试待确认 |
+| generation-aware TTL/refresh | 已实现初版；并发专用测试仍需补强 |
+| empty body route-local refresh | 当前是播放路线整体 refresh/retry，并非 Green 的严格 route-local retry；后续可在有界预算下改进 |
+| 110001 专门刷新 | 已在播放链捕获后刷新 MiniReel 一次；根因未被证明，失败后仍走旧有全局轮换 |
+| 真实服务端接受/授权媒体播放 | 未验证 |
+| 正式 Release | 未发布 |
+
+### 进一步值得吸收/持续观察的能力
+
+1. **Endpoint-specific signing/header profile**：VideoTab、Single、Dynamic、Legacy 与 MiniReel 的请求合同必须分开；不能因共用 V5 算法而共用全部 header、query 或 fallback 策略。
+2. **错误分类与 host fallback 边界**：认证/限流/取消/签名错误终止；只对已知可恢复的空响应、路由不可用或模型错误回退。VideoTab 自己的 B→A host 顺序不得被泛化覆盖。
+3. **播放身份与目录身份分离**：MiniReel 的注册、TTL、EGDI 与刷新不应写回 catalog profile。Green 的强制刷新在并发下可能重复注册，Open 采用 generation-aware 方式改善；需要真实并发测试验证。
+4. **Legacy Multi 的独立合同**：Green Legacy Multi 与 Open 现有 Multi compatibility route 不是简单 URL 别名；先有精确 fixture 才决定是否新增 route。
+5. **动态 representation / DRM-KeyMaterial 关联**：任何新路线都需保证 stream 与自己的 KeyMaterial 保持绑定，禁止跨 route/representation 错误合并。
+6. **统一有界预算**：MiniReel registration、activation、刷新、路线重试与既有 fallback 应有明确总预算/超时，避免每个 helper 各自有界但总调用无界。
+7. **结构化隐私诊断**：记录静态 route、HTTP 状态、错误分类与响应长度，不记录设备标识、Cookie、seed、签名值或上游任意消息。
+8. **设备/应用 profile drift**：持续检查 App version、OS/device fields、UA、query 与 body 是否一致；协议版本变化应作为 profile 更新，不要散落硬编码。
+9. **服务端响应的宽容解析与安全边界**：字段别名、字符串/数值编码、data envelope 与空模型可以兼容；设备 ID 必须严格拒绝空值和零值。
+10. **证据分级与 release provenance**：源代码对照、fixture、CI、真实服务与实机分开记录；新机制通过单元测试不等于上游已接受。
+
+下一步门槛：先让最新 MiniReel SHA 的 Go + Node CI 全绿，再增加缓存 TTL/并发刷新、注册/激活 fake-server、110001/empty-body 路线重试和普通目录身份不变的专项测试；随后才评估是否达到下一个 Release 的质量门槛。不得把 MiniReel 目前的初版实现描述成已解决 110001。
