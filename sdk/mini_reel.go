@@ -135,3 +135,11 @@ func (c *Client) activateMiniReelIdentity(ctx context.Context, identity protocol
 		}
 	}
 }
+
+func shouldRefreshMiniReel(err error) bool {
+	if errors.Is(err, ErrAnonymousLimited) {
+		return true
+	}
+	var code *CodeError
+	return errors.As(err, &code) && code.Code == 110001
+}
