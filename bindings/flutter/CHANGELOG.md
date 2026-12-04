@@ -1,3 +1,10 @@
+## 1.0.6
+
+- Align series-detail, short-ranking, and danmaku requests with the mapped native V5 signing and request metadata. Keep V3 signing scoped to the verified suggest route.
+- Prefer the VideoTab playback route and apply bounded fallback for transient transport/server failures and unavailable routes. Re-sign each host attempt, and do not switch hosts on authentication, rate-limit, invalid-parameter, or cancelled requests.
+- Preserve HTTP status in typed errors and add structured, privacy-safe diagnostics for playback attempts, route selection, and API/business error classifications without logging raw server messages or sensitive request values.
+- Expand regression coverage for request-body/query/header parity, route ordering and failover, authentication/rate-limit boundaries, cancellation, and diagnostic privacy.
+
 ## 1.0.5
 
 - Serialize lazy anonymous-profile initialization so concurrent first requests share one registration instead of racing to overwrite the persisted profile.
