@@ -34,24 +34,24 @@ const (
 // Client 执行匿名片库读取。只要注入的 transport 和 profile store 可以并发使用，
 // Client 也可以并发使用。
 type Client struct {
-	guestMu           sync.Mutex
+	guestMu            sync.Mutex
 	activationMu       sync.Mutex
 	miniReelMu         sync.Mutex
 	miniReelIdentity   protocol.MiniReelIdentity
 	miniReelExpires    time.Time
 	miniReelGeneration uint64
-	activatedDeviceID string
-	transport         Transport
-	profileStore      ProfileStore
-	signer            Signer
-	playbackSigner    *sign.PlaybackV5Signer
-	authProvider      AuthProvider
-	logger            Logger
-	clock             func() time.Time
-	apiOrigin         string
-	registerOrigin    string
-	activationOrigin  string
-	distOrigin        string
+	activatedDeviceID  string
+	transport          Transport
+	profileStore       ProfileStore
+	signer             Signer
+	playbackSigner     *sign.PlaybackV5Signer
+	authProvider       AuthProvider
+	logger             Logger
+	clock              func() time.Time
+	apiOrigin          string
+	registerOrigin     string
+	activationOrigin   string
+	distOrigin         string
 	// device 是新档案注册时使用的设备（Options.Device）。
 	device model.Device
 	// retryAttempts 是单个请求最多执行的次数（1 表示不重试）。
