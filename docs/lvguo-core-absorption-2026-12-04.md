@@ -526,7 +526,7 @@ Actions 仍没有当前代码提交的执行记录，最近的全平台成功 SH
 
 - lvguo 参考版本仍以本文件前文记录的 `faa878c3c781b830c0781114751e5bb0f8dbbcdc` 为基准；MiniReel 注册实现参考 `core/src/upstream/content.rs`、`core/src/upstream/device.rs`、`core/src/sign/passport.rs`。
 - OpenHongguo Dynamic 路线已有完整请求/解析/路线顺序 fake-server regression，精确代码 SHA `baf1f9525033d1828c0c555cbb19cd6e6e446112` 的 Go/Node CI [#47266548019](https://github.com/xiaobei206/openhongguo/actions/runs/47266548019) 通过。此证据只覆盖 Dynamic，不覆盖之后的 MiniReel 变更。
-- MiniReel 新实现已进入 main，当前核对代码 SHA `8ac5264ce878f198e4e1c4031a28c46e84da314e`；对应 Actions [#47279800454](https://github.com/xiaobei206/openhongguo/actions/runs/47279800454) 在本节写入时仍运行中，不能标记通过。之前连续失败主要暴露 gofmt 与自定义测试 origin 误触真实注册端点；已修复/正在复核，不把中间失败 SHA 当作通过。
+- MiniReel 新实现已进入 main，当前代码 SHA `a699dc3cb3bab4122cf36d42d9b41de93c7fbbff` 的 Actions [#47281138792](https://github.com/xiaobei206/openhongguo/actions/runs/47281138792) 已通过 Go 与 Node。此前中间 SHA 的失败是格式门禁、测试 endpoint 隔离与测试 fixture 初始化问题；这些修复已在当前成功 SHA 验证。
 - 新增独立 `protocol.MiniReelIdentity`、Passport TT envelope、Passport Gorgon、注册响应解包、客户端 2h TTL 缓存与 generation-aware 强制刷新；普通目录仍使用原始持久化 `DeviceProfile`。在空响应/播放业务码 110001 后，当前实现会对播放身份刷新一次并重跑现有播放路线；失败时保留旧 MiniReel identity/共享身份回退，并保留原有 bounded shared-profile reset。
 - 为隔离测试环境，`Options.MiniReelRegisterOrigin` 可以显式指定 fake endpoint；当调用方自定义 API/普通注册/激活 origin 且未配置 MiniReel origin 时，不访问生产 MiniReel 主机。这是测试隔离策略，不改变默认生产 origin。
 - `ParseRegister` 兼容注册响应的 `device_id_str/install_id_str` 与 `device_id/install_id` 字段，避免 MiniReel 兼容响应因字段别名而被误判为空身份。
@@ -535,13 +535,13 @@ Actions 仍没有当前代码提交的执行记录，最近的全平台成功 SH
 
 | 层级 | 状态 |
 |---|---|
-| 独立协议构造、加密/解密、Gorgon 与响应字段 fixtures | 已写入；精确 SHA CI 待确认 |
-| Client 注册/激活与播放身份隔离 | 已实现初版；CI/回归测试待确认 |
-| generation-aware TTL/refresh | 已实现初版；并发专用测试仍需补强 |
+| 独立协议构造、加密/解密、Gorgon 与响应字段 fixtures | 已写入；`a699dc3` Go/Node CI 通过 |
+| Client 注册/激活与播放身份隔离 | 已实现初版；`a699dc3` Go/Node CI 通过 |
+| generation-aware TTL/refresh | 已实现初版；TTL、并发刷新和目录隔离专用测试已通过 `a699dc3` Go CI |
 | empty body route-local refresh | 当前是播放路线整体 refresh/retry，并非 Green 的严格 route-local retry；后续可在有界预算下改进 |
 | 110001 专门刷新 | 已在播放链捕获后刷新 MiniReel 一次；根因未被证明，失败后仍走旧有全局轮换 |
 | 真实服务端接受/授权媒体播放 | 未验证 |
-| 正式 Release | 未发布 |
+| 正式 Release | 尚未发布；正在启动 `v1.0.7` 全平台构建/测试工作流 |
 
 ### 进一步值得吸收/持续观察的能力
 
