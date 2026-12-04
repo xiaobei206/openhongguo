@@ -348,7 +348,7 @@ Open 的 `ShortRank` 使用同一个 `/reading/bookapi/bookmall/cell/change/v1/`
 1. **失败原因细分**：`v5RequestFailureClass` 现在区分空响应、调用取消、deadline、传输失败、V5 路由不可用、HTTP 5xx/4xx、认证、限流与业务码 101116；`TestV5RequestFailureClassDistinguishesFailureKinds` 覆盖这些分类。
 2. **响应诊断**：共享请求器记录每次响应的 path、host、结果与响应字节数。失败时仅从 `APIError` / `CodeError` 读取真实状态码；成功时记录 `http_status=2xx`，因为当前 `doRaw` API 把第二返回值定义为 cookie map，而不是 HTTP 状态。未知网络错误的状态标为 `unknown`，不会猜造状态码。
 3. **详情主备逻辑统一**：`seriesV5Request` 已委托给 `v5RequestWithBackup`。排名 GET、弹幕 POST、详情/批量详情 POST 共用“每个 host 新建 ticket 与签名、主机失败时按白名单条件切换、保留自定义 origin 隔离”的同一请求循环。详情接口旧通用签名 fallback 仍由 `seriesRequest` 在严格条件下单独控制，没有扩大 legacy 回退范围。
-4. **无 body GET 的头部**：Mobile V5 签名器会在 GET 的无请求体场景产生 body 专用头；共享请求器现仅在 `method=GET` 且 body 为 nil 时移除 `Content-Type`、`x-ss-stub`、`Content-Encoding`。现有主备回归断言明确检查这类头必须缺席，POST 请求则仍保留 body 头和原始 JSON body。
+4. **无 body GET 的头部约束**：共享请求器仅在 `method=GET` 且 body 为 nil 时防御性移除 `Content-Type`、`x-ss-stub`、`Content-Encoding`。复核当前 `PlaybackV5Signer.Sign` 后确认它只在 body 非 nil 时生成 `Content-Type` / `x-ss-stub`，因此这项移除是未来兼容性保护，而不是本轮已证实的线上错误；回归测试锁定无 body GET 必须不带这些头，POST 仍保留原始 JSON body 与 body 头。
 
 关联代码/测试提交按主线顺序包括：
 - `654f33a4d191663b475cb0a0d89ee0448d77733d` — 细化 V5 失败分类。
@@ -362,7 +362,14 @@ Open 的 `ShortRank` 使用同一个 `/reading/bookapi/bookmall/cell/change/v1/`
 
 ### 当前提交与 CI 状态
 
-本节更新时最新已观察到的主线代码提交为 `33f9f60be35d7deebb25717d920e9fa53f9daf10`（V5 response diagnostic tests）。当前 GitHub Actions 工作流是 active，但对这些经连接器写入的后续提交，Checks / Actions 查询仍未出现可核验的新运行。唯一已确认全平台成功的 CI 仍对应旧代码 SHA `35f9e094d7f753fbfa4ccbecaf7f688a999e6abd`，运行链接为 https://github.com/xiaobei206/openhongguo/actions/runs/47197319335。
+写入第 12.3 节时，最新已观察到的主线代码提交为 `33f9f60be35d7deebb25717d920e9fa53f9daf10`（V5 response diagnostic tests）；后续进展见第 12.4 节。当前 GitHub Actions 工作流是 active，但对这些经连接器写入的后续提交，Checks / Actions 查询仍未出现可核验的新运行。唯一已确认全平台成功的 CI 仍对应旧代码 SHA `35f9e094d7f753fbfa4ccbecaf7f688a999e6abd`，运行链接为 https://github.com/xiaobei206/openhongguo/actions/runs/47197319335。
 
 因此：主线已保存上面代码和回归测试，但这些最新改动仍未被可见的远端 CI 实际执行；本轮不标记 CI PASS，也没有对真实红果 API 或最终客户端做人工验证。继续开发应保持此证据边界，并在可用的 CI 执行结果出现后补录 SHA/结果。
+
+### 12.4 主备策略边界补测与头部约束说明
+
+- 增加了 `TestV5RequestWithBackupDoesNotRetryRateLimit`，把“不因 HTTP 429 / 限流错误切换备用 Host”的规则实际锁进请求循环测试；同一主备测试也检查 bodyless GET 不带 `Content-Type`、`x-ss-stub` 和 `Content-Encoding`。
+- 相关测试提交：`e6e534435fe4d4089ac53ce7d9d8e460eeaaa34b`。
+- 头部清理的注释已改为防御性描述，明确当前签名器仅为非 nil body 添加 body 专用头：`66473b4423ca0d216a9188c91b9a4642c888921f`。这避免把契约保护误写成已经复现的实际错误。
+- 截至本节更新，最新主线提交是 `66473b4423ca0d216a9188c91b9a4642c888921f`；最新一次已确认成功的全平台 CI 仍停留在 `35f9e094d7f753fbfa4ccbecaf7f688a999e6abd`。新提交仍没有可见的 Actions 执行记录，因此状态是“已提交、CI 未验证”，不是 PASS。
 
