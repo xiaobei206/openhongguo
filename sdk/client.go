@@ -36,6 +36,10 @@ const (
 type Client struct {
 	guestMu           sync.Mutex
 	activationMu      sync.Mutex
+	miniReelMu        sync.Mutex
+	miniReelIdentity  protocol.MiniReelIdentity
+	miniReelExpires   time.Time
+	miniReelGeneration uint64
 	activatedDeviceID string
 	transport         Transport
 	profileStore      ProfileStore
