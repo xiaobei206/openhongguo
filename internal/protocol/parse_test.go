@@ -1109,17 +1109,17 @@ func TestParsePlaybackUnwrapsDynamicTypeOneGroup(t *testing.T) {
 func TestParsePlaybackChecksNextGroupWhenDynamicGroupOmitsEpisode(t *testing.T) {
 	const episodeID = "7100000000000318"
 	model := map[string]any{
-		"video_id": "compat-video",
+		"video_id":   "compat-video",
 		"media_type": "video",
 		"video_list": []any{
 			map[string]any{
-				"main_url": "https://media.invalid/compat.mp4",
+				"main_url":   "https://media.invalid/compat.mp4",
 				"video_meta": map[string]any{
 					"definition": "720p",
 					"codec_type": "h264",
-					"vwidth": 1280,
-					"vheight": 720,
-					"bitrate": 900000,
+					"vwidth":     1280,
+					"vheight":    720,
+					"bitrate":    900000,
 				},
 			},
 		},
@@ -1128,7 +1128,7 @@ func TestParsePlaybackChecksNextGroupWhenDynamicGroupOmitsEpisode(t *testing.T) 
 	raw, err := json.Marshal(map[string]any{
 		"code": 0,
 		"data": map[string]any{
-			"1": map[string]any{"7100000000000999": row},
+			"1":    map[string]any{"7100000000000999": row},
 			"1004": map[string]any{episodeID: row},
 		},
 	})
