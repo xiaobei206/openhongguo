@@ -373,3 +373,19 @@ Open 的 `ShortRank` 使用同一个 `/reading/bookapi/bookmall/cell/change/v1/`
 - 头部清理的注释已改为防御性描述，明确当前签名器仅为非 nil body 添加 body 专用头：`66473b4423ca0d216a9188c91b9a4642c888921f`。这避免把契约保护误写成已经复现的实际错误。
 - 截至本节更新，最新主线提交是 `66473b4423ca0d216a9188c91b9a4642c888921f`；最新一次已确认成功的全平台 CI 仍停留在 `35f9e094d7f753fbfa4ccbecaf7f688a999e6abd`。新提交仍没有可见的 Actions 执行记录，因此状态是“已提交、CI 未验证”，不是 PASS。
 
+### 12.5 VideoTab 瞬时失败的主备回退
+
+复核 `sdk/media.go:resolveVideoTab` 后发现，VideoTab 有自己的 host 顺序（`api5-normal-sinfonlineb` → `api5-normal-sinfonlinea`），但原逻辑只有空响应与 HTTP 404/405 会继续到下一个 host；HTTP 5xx、传输错误或业务码 101116 会提前返回。这与排名、弹幕和详情共享请求器的瞬时失败策略不一致。
+
+已修改为沿用相同的 `v5BackupRetryable` 判定，同时保留 VideoTab 自己的 host 顺序与请求语义：
+- 每个 host 都重新生成 V5 签名；签名输入仍是非 nil 的空字节切片（`MD5(empty)`），线上 GET 的 body 仍为 nil，不把两个概念合并。
+- 空响应、传输失败、HTTP 5xx、业务码 101116 和 404/405 路由不可用会继续尝试备用 host；调用上下文取消则直接返回 context 错误；认证与限流不触发 host failover。
+- 新增 `playback video_tab failover` 诊断行，包含 from/to host 和分类后的失败原因；成功时记录响应字节数，不记录签名头或查询参数。
+- 新增 `TestVideoTabRetriesTransientFailureOnBackup`：模拟主机 B 的 502 与主机 A 的 200，检查实际 host 顺序、GET/no-body、episode query、V5 头、备份重新签名，以及 `reason=http_5xx` 日志。
+
+相关原子提交：
+- `f44e8dbba6e3b85d5c855022f84726b4528d33f0` — 让 VideoTab 对可重试瞬时故障执行 host failover，并补充诊断。
+- `4edc520f7cb31cee1e31a5a782d32ef6d1041f1c` — 补充 502 → 备用 host 成功的自动化回归。
+
+本节更新时，最新主线代码提交为 `4edc520f7cb31cee1e31a5a782d32ef6d1041f1c`。截至查询时，Actions 列表仍只显示最后一次成功运行在 `35f9e094d7f753fbfa4ccbecaf7f688a999e6abd`，没有这些后续提交对应的运行；本轮改动仍标注为“已提交，CI 未验证”。此处只根据源码默认端点和本地模拟 transport 验证回退契约，没有真实红果服务的在线确认。
+
