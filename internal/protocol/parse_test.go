@@ -1069,11 +1069,11 @@ func TestParsePlaybackReadsVideoTabGroup(t *testing.T) {
 func TestParsePlaybackUnwrapsDynamicTypeOneGroup(t *testing.T) {
 	const episodeID = "7100000000000317"
 	model := map[string]any{
-		"status": 10,
-		"video_id": "dynamic-video",
-		"media_type": "video",
+		"status":         10,
+		"video_id":       "dynamic-video",
+		"media_type":     "video",
 		"video_duration": 12,
-		"video_list": []any{},
+		"video_list":     []any{},
 	}
 	raw, err := json.Marshal(map[string]any{
 		"code": 0,
