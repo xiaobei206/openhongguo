@@ -426,6 +426,7 @@ func (c *Client) resolveVideoTab(ctx context.Context, p *DeviceProfile, episodeI
 		if requestErr == nil {
 			requestErr = ErrAnonymousLimited
 		}
+		c.logV5ResponseFailure("video_tab", "GET", protocol.PathVideoTab, origin, requestErr)
 		lastErr = requestErr
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return nil, ctxErr
