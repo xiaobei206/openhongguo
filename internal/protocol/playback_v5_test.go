@@ -130,6 +130,50 @@ func TestPlaybackSingleBodyUsesSingleEpisodeRequestShape(t *testing.T) {
 	}
 }
 
+func TestPlaybackV5BodyIncludesDynamicPlayerScene(t *testing.T) {
+	const episodeID = "7100000000000301"
+	body, err := PlaybackV5BodyFor(episodeID, model.ContentShortSeries)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader, err := gzip.NewReader(bytes.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := io.ReadAll(reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := reader.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	var payload map[string]json.RawMessage
+	if err := json.Unmarshal(decoded, &payload); err != nil {
+		t.Fatalf("body is not JSON: %v", err)
+	}
+	if string(payload["dr_scene"]) != `"player"` {
+		t.Errorf("dr_scene = %s, want %q", payload["dr_scene"], "player")
+	}
+	var mixed map[string][]string
+	if err := json.Unmarshal(payload["mixed_video_id_map"], &mixed); err != nil {
+		t.Fatalf("mixed_video_id_map is invalid: %v", err)
+	}
+	if len(mixed["1"]) != 1 || mixed["1"][0] != episodeID {
+		t.Errorf("mixed_video_id_map = %#v, want short-series episode %q", mixed, episodeID)
+	}
+	var biz map[string]any
+	if err := json.Unmarshal(payload["biz_param"], &biz); err != nil {
+		t.Fatal(err)
+	}
+	if biz["caller_scene"] != "player" {
+		t.Errorf("biz_param caller_scene = %#v, want %q", biz["caller_scene"], "player")
+	}
+	if biz["device_level"] != float64(1) || biz["video_platform"] != float64(1024) {
+		t.Errorf("dynamic V5 profile = %#v, want device_level=1 and video_platform=1024", biz)
+	}
+}
+
 func TestPlaybackV5PairsUseROMVersionAndNativeUserAgent(t *testing.T) {
 	device := model.DefaultDevice
 	id := SearchIdentity{Device: device}
