@@ -445,3 +445,18 @@ Open 的 `ShortRank` 使用同一个 `/reading/bookapi/bookmall/cell/change/v1/`
 - 本次文档同步前最新代码提交为 `96d60fdacbf08822e8389523dbd481a12b7f73b9`。该 SHA 的 combined status 为空；Actions 列表未出现新运行，最新完整成功仍是 `35f9e094d7f753fbfa4ccbecaf7f688a999e6abd`。
 - 已确认 `.github/workflows/ci.yml` 状态为 active，且 `main` 未启用分支保护；这不能解释为何最近的提交没有 Actions run。当前可用的 GitHub 连接器只提供工作流读取和部分重跑能力，没有启动新 `workflow_dispatch` 的写接口，所以我无法从此连接器直接为当前 SHA 触发完整工作流。源码通过静态复核，但未编译、未执行本地 Go 测试；最新提交应保持 **CI 未验证** 标记。
 
+### 12.11 VideoTab 错误日志与请求契约收敛
+
+本轮后续把共享 V5 错误日志抽成 `logV5ResponseFailure`，并接入 VideoTab 自己的 B → A host 路线。两处日志现在共享 HTTP 状态、错误类型、错误分类、规范化 API 码、业务码及静态业务名的格式；日志仍不写入服务端原始消息、签名值或请求查询串。记录字段额外带 `route=mobile_v5` 或 `route=video_tab`，便于在聚合日志中区分调用路径。
+
+- `65469924012c1fa802ed786617235bfa66954947` — 抽取共享 V5 结构化错误日志函数。
+- `43e21c5d88803b26fee908f2fc51664648c8e298` — VideoTab 接入结构化失败日志。
+- `362569a35673fb312951389a1deae73e02e51474` — 测试 VideoTab 502 响应的状态、分类和 route 标签。
+- `d0b17edaf927ea70d7dff67e011682c2ce7148d6` — 为 VideoTab 的 HTTP 401/429 与 HTTP 200 业务认证/限流码增加日志分类与隐私断言。
+- `e87494e6e9bd3e2d8078848aaaa1700ee348d02c` — 收紧 VideoTab 回退测试：请求必须传 nil body，并校验 playback User-Agent 与 Accept。
+- `4575626031c1a87554a0d86d62839555fc22de7c` — 修正诊断测试的换行转义。
+
+最新代码 SHA 为 `4575626031c1a87554a0d86d62839555fc22de7c`。静态复核确认 `sdk/series_v5_internal_test.go` 的 13 个测试函数没有重复定义，且新增 VideoTab 测试锁定了无 body、V5 头、两 host 的重签以及失败诊断顺序。
+
+CI 状态仍未改变：该 SHA 的 combined status 为空，Actions 最新可见完整成功仍是代码 SHA `35f9e094d7f753fbfa4ccbecaf7f688a999e6abd`。工作流 active、当前连接器无法 dispatch；在有实际运行结果之前不标记当前提交通过。
+
