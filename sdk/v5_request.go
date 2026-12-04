@@ -2,6 +2,8 @@ package sdk
 
 import (
 	"context"
+	"errors"
+	"strconv"
 	"strings"
 
 	"github.com/beilunyang/openhongguo/internal/protocol"
@@ -40,17 +42,29 @@ func (c *Client) v5RequestWithBackup(ctx context.Context, p *DeviceProfile, meth
 			c.logger.Printf("v5 request method=%s path=%s host=%s attempt=%d/%d body_bytes=%d",
 				method, path, strings.TrimPrefix(origin, "https://"), index+1, len(origins), len(body))
 		}
-		raw, statusCode, requestErr := c.doRaw(ctx, method, origin+path+"?"+query, headers, body)
+		raw, _, requestErr := c.doRaw(ctx, method, origin+path+"?"+query, headers, body)
 		if requestErr == nil {
 			if c.logger != nil {
-				c.logger.Printf("v5 response method=%s path=%s host=%s http_status=%d result=ok response_bytes=%d",
-					method, path, strings.TrimPrefix(origin, "https://"), statusCode, len(raw))
+				c.logger.Printf("v5 response method=%s path=%s host=%s http_status=2xx result=ok response_bytes=%d",
+					method, path, strings.TrimPrefix(origin, "https://"), len(raw))
 			}
 			return raw, nil
 		}
 		if c.logger != nil {
-			c.logger.Printf("v5 response method=%s path=%s host=%s http_status=%d result=error error_type=%T",
-				method, path, strings.TrimPrefix(origin, "https://"), statusCode, requestErr)
+			httpStatus := "unknown"
+			if errors.Is(requestErr, ErrAnonymousLimited) {
+				httpStatus = "2xx"
+			}
+			var apiErr *APIError
+			if errors.As(requestErr, &apiErr) && apiErr.HTTPStatus > 0 {
+				httpStatus = strconv.Itoa(apiErr.HTTPStatus)
+			}
+			var codeErr *CodeError
+			if errors.As(requestErr, &codeErr) && codeErr.HTTPStatus > 0 {
+				httpStatus = strconv.Itoa(codeErr.HTTPStatus)
+			}
+			c.logger.Printf("v5 response method=%s path=%s host=%s http_status=%s result=error error_type=%T",
+				method, path, strings.TrimPrefix(origin, "https://"), httpStatus, requestErr)
 		}
 		lastErr = requestErr
 		// A transport can fail because the caller cancelled its context. Do not
