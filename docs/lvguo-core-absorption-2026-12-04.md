@@ -504,3 +504,11 @@ Actions 仍没有当前代码提交的执行记录，最近的全平台成功 SH
 - Licensing: this is an independent implementation of the observed wire contract. No GPL source file was copied and lvguo-core was not added as a runtime dependency.
 - Beixiaoguo Core migration checklist: implement Dynamic as an explicit protocol route targeting `/player/v1/`; build the `{"1":[vid]}` mixed map; compute Mobile V5 signatures from the ordered query parameters plus the exact gzipped body (the path is the request target, not a V5 digest input); unwrap `data["1"][vid]`; preserve the failure classifier and total request budget, and keep per-stream KeyMaterial attached to its own stream (do not merge protected results merely because the response envelope matches). Add fake-transport tests for exact URL path, query ordering, gzip/body bytes, Dynamic group parsing, route order, auth/rate-limit terminal errors, cancellation, empty response, malformed model and fallback to legacy. Maintain the platform-neutral API; do not expose Dynamic as a separate public API unless a consumer needs it.
 - Core handoff index: `https://github.com/xiaobei206/beixiaoguo-core/blob/main/docs/compatibility/2026-12-04-lvguo-dynamic-playback.md`.
+
+### Dynamic 精确 SHA CI 收口（2026-12-04）
+
+- 最终 Dynamic 代码 SHA：`a79fe13238cbbb1c7a85fca815c6b78c13d1816b`（`style: fix final Dynamic parser test formatting`）。
+- GitHub Actions [run #47266167683](https://github.com/xiaobei206/openhongguo/actions/runs/47266167683)：**success**。Go job #144817193424 success；Node job #144817193324 success。该 run 对应精确 SHA `a79fe13`，不把先前失败 run 的状态混为通过。
+- 失败/修复历史：#47265405791 gofmt failure → `b77982b`；#47265580752 parser fixture 无可播放 rendition → `3dede0d`；#47265703671 nested fixture gofmt → `a52dee7`；#47265939240 第二个测试 fixture gofmt → `a79fe13`。中间代码差异均在随后的 commits 中修复，最终证据以 #47266167683 为准。
+- 当前 OpenHongguo main 文档 HEAD 后续有文档更新；Dynamic code verification remains bound to `a79fe13`, not documentation-only descendants.
+- V5 signing clarification: both OpenHongguo Go and lvguo Rust signer digest the ordered query string and compressed request body bytes. The Dynamic URL path selects the request endpoint but is not itself included in the V5 digest. Tests/documentation must assert the actual URL path separately from query/body signing inputs.
