@@ -96,11 +96,11 @@ func (c *Client) registerMiniReelIdentity(ctx context.Context, shared *DevicePro
 		CDID: local.CDID, OpenUDID: local.OpenUDID, ClientUDID: local.ClientUDID,
 		KlinkEGDI: registered.KlinkEGDI, Device: device,
 	}
-	c.activateMiniReelIdentity(ctx, identity, device)
+	c.activateMiniReelIdentity(ctx, identity)
 	return identity, nil
 }
 
-func (c *Client) activateMiniReelIdentity(ctx context.Context, identity protocol.MiniReelIdentity, device interface{ }) {
+func (c *Client) activateMiniReelIdentity(ctx context.Context, identity protocol.MiniReelIdentity) {
 	// Activation is best effort, as in the reference implementation. A failure
 	// does not discard a successfully registered playback identity.
 	q := url.Values{
