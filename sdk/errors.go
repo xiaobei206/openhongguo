@@ -97,7 +97,8 @@ type CodeError struct {
 	Message string
 	// Kind 是该业务码对返回它的接口而言的含义。
 	Kind protocol.ErrorKind
-	// HTTPStatus 和 Path 描述失败的请求；客户端目前尚未填充它们。
+	// HTTPStatus 是服务端响应状态码。Path 预留给调用方描述出错的端点；
+	// 当前客户端不会在这里填充 Path。
 	HTTPStatus int
 	Path       string
 }
