@@ -116,7 +116,7 @@ func BuildMiniReelRegisterRequest(id MiniReelIdentity, now time.Time, seed []byt
 		"install_id":             "0",
 		"req_id":                 id.ClientUDID,
 		"oaid":                   oaid,
-		"custom":                 map[string]any{
+		"custom": map[string]any{
 			"is_android_fold": 0, "filter_warn": 0, "web_ua": "",
 			"is_android_pad":  0, "client_ipv4": "",
 		},
