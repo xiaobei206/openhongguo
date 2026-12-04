@@ -557,3 +557,27 @@ Actions 仍没有当前代码提交的执行记录，最近的全平台成功 SH
 10. **证据分级与 release provenance**：源代码对照、fixture、CI、真实服务与实机分开记录；新机制通过单元测试不等于上游已接受。
 
 下一步门槛：先让最新 MiniReel SHA 的 Go + Node CI 全绿，再增加缓存 TTL/并发刷新、注册/激活 fake-server、110001/empty-body 路线重试和普通目录身份不变的专项测试；随后才评估是否达到下一个 Release 的质量门槛。不得把 MiniReel 目前的初版实现描述成已解决 110001。
+
+
+## 2026-12-04 follow-up — MiniReel route-local retry completed (release candidate)
+
+- Latest source commit: `d229629f187f47d6e8160d664ee81b3d0b9d175a`. The exact-SHA GitHub Actions run [#47287183240](https://github.com/xiaobei206/openhongguo/actions/runs/47287183240) passed Go and Node. The documentation-only descendant `d3adf12673d5f933ffdfa5324174cd834a8de928` also passed [#47287252060](https://github.com/xiaobei206/openhongguo/actions/runs/47287252060).
+- The prior initial integration only refreshed after the entire playback route chain had failed. That gap is now closed: each route (VideoTab, Single, Dynamic, Multi compatibility, and Legacy) can refresh the independent MiniReel identity and retry that same route once after an empty success response or playback business code `110001`. Other errors do not rotate the MiniReel identity.
+- V5 routes use one request per attempt while a MiniReel identity is active; the route coordinator owns the one refresh/retry. Shared-profile playback retains its existing bounded same-identity retry. The existing route order remains `VideoTab → Single → Dynamic → Multi compatibility → Legacy`.
+- A successful global shared-profile reset now invalidates the independent MiniReel cache. Without that invalidation, the next outer retry could have re-used the same rejected MiniReel identity even after rotating the catalog profile.
+- Added integration tests in `sdk/mini_reel_route_test.go`: empty response refreshes and retries Single in place, `110001` refreshes and retries VideoTab in place, and the bounded global rotation path registers a new MiniReel identity after invalidation. Together with the existing TTL, catalog-isolation and concurrent-refresh tests, these passed in Go CI. The tests use a fake API server and a separate fake MiniReel registration server; they are not evidence of live service acceptance.
+- The `v1.0.7` changelog is prepared, but `.release-version` remains `1.0.6` until the release workflow is launched. The full macOS build/test, mobile asset packaging, version/tag commit and actual GitHub Release have not yet completed.
+- Service-side MiniReel registration acceptance, actual playback success against current upstream, authorized-media continuity, and physical Android/iOS/TV acceptance remain unverified. Do not describe MiniReel as a proven fix for every occurrence of `110001`; it is a bounded recovery layer with the existing shared-device reset as final fallback.
+
+### Updated behavior matrix
+
+| Behavior | State after route-local change |
+|---|---|
+| Dedicated TT/Passport registration and activation | Implemented independently; fixture/Go tests pass |
+| Catalog vs playback identity | Isolated; no playback identity is persisted into catalog profile |
+| 2-hour TTL and generation-aware refresh | Implemented and tested |
+| Concurrent refresh | Serialized; concurrent test asserts one refresh registration per failed generation |
+| Empty response | Refresh MiniReel then retry the same current route once |
+| Playback `110001` | Refresh MiniReel then retry the same current route once; if still rejected, existing bounded shared-profile rotation remains |
+| Shared reset invalidation | Implemented; integration test covers new MiniReel ID after shared rotation |
+| Current upstream/live playback | Pending; fake-server CI does not prove it |
