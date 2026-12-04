@@ -229,15 +229,37 @@ func v5RequestFailureClass(err error) string {
 	switch {
 	case errors.Is(err, ErrAnonymousLimited):
 		return "empty_v5_response"
+	case errors.Is(err, context.Canceled):
+		return "context_canceled"
+	case errors.Is(err, context.DeadlineExceeded):
+		return "deadline_exceeded"
+	case errors.Is(err, ErrTransport):
+		return "transport_error"
 	case playbackRouteUnavailable(err):
 		return "v5_route_unavailable"
-	default:
-		var codeErr *CodeError
-		if errors.As(err, &codeErr) && codeErr.Code == 101116 {
-			return "transient_service_code_101116"
-		}
-		return "other"
 	}
+
+	var codeErr *CodeError
+	if errors.As(err, &codeErr) && codeErr.Code == 101116 {
+		return "transient_service_code_101116"
+	}
+	if errors.Is(err, ErrRateLimited) {
+		return "rate_limited"
+	}
+	if errors.Is(err, ErrAuthenticationRequired) {
+		return "authentication_required"
+	}
+
+	var apiErr *APIError
+	if errors.As(err, &apiErr) {
+		if apiErr.HTTPStatus >= 500 {
+			return "http_5xx"
+		}
+		if apiErr.HTTPStatus >= 400 {
+			return "http_4xx"
+		}
+	}
+	return "other"
 }
 
 // rememberEpisodeContentTypes keeps catalogue content types available to the
