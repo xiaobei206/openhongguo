@@ -1,13 +1,54 @@
 package sdk
 
 import (
-	"time"
-
 	"errors"
+	"fmt"
 	"testing"
+	"time"
 
 	"github.com/beilunyang/openhongguo/internal/protocol"
 )
+
+func TestReadAnonymousPreservesHTTPStatusOnTypedErrors(t *testing.T) {
+	for _, tc := range []struct {
+		status int
+		want   error
+	}{
+		{status: 401, want: ErrAuthenticationRequired},
+		{status: 403, want: ErrAuthenticationRequired},
+		{status: 429, want: ErrRateLimited},
+	} {
+		t.Run(fmt.Sprintf("http_%d", tc.status), func(t *testing.T) {
+			_, err := readAnonymous(&Response{StatusCode: tc.status, Body: []byte(`{"code":0}`)})
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("error = %v, want errors.Is(_, %v)", err, tc.want)
+			}
+			var apiErr *APIError
+			if !errors.As(err, &apiErr) {
+				t.Fatalf("error type = %T, want *APIError", err)
+			}
+			if apiErr.HTTPStatus != tc.status {
+				t.Fatalf("HTTPStatus = %d, want %d", apiErr.HTTPStatus, tc.status)
+			}
+		})
+	}
+
+	_, err := readAnonymous(&Response{
+		StatusCode: 200,
+		Headers:    map[string]string{"Content-Type": "application/json"},
+		Body:       []byte(`{"code":101108,"message":"please log in"}`),
+	})
+	if !errors.Is(err, ErrAuthenticationRequired) {
+		t.Fatalf("business error = %v, want authentication required", err)
+	}
+	var codeErr *CodeError
+	if !errors.As(err, &codeErr) {
+		t.Fatalf("business error type = %T, want *CodeError", err)
+	}
+	if codeErr.HTTPStatus != 200 {
+		t.Fatalf("business HTTPStatus = %d, want 200", codeErr.HTTPStatus)
+	}
+}
 
 func TestAccountAndDRMErrorsStayDistinct(t *testing.T) {
 	if errors.Is(ErrAuthenticationRequired, ErrDRMProtected) {
