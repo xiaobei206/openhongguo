@@ -334,6 +334,32 @@ func TestV5RequestWithBackupLogsCorrectAttemptFields(t *testing.T) {
 	}
 }
 
+func TestV5RequestWithBackupDoesNotLogFailoverAfterCancellation(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	transport := &seriesDetailTestTransport{
+		respond: func(req *Request) (*Response, error) {
+			cancel()
+			return nil, context.Canceled
+		},
+	}
+	client, profile := newSeriesDetailTestClient(t, transport, "")
+	var logs bytes.Buffer
+	client.logger = log.New(&logs, "", 0)
+
+	_, err := client.v5RequestWithBackup(ctx, profile, "GET", protocol.PathRankCells,
+		protocol.PlaybackShortRankPairs(client.identity(profile), "human", "", protocol.ShortCursor{}), nil)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("error = %v, want context cancellation", err)
+	}
+	if len(transport.requests) != 1 {
+		t.Fatalf("cancelled request made %d attempts, want 1", len(transport.requests))
+	}
+	if strings.Contains(logs.String(), "v5 failover") {
+		t.Fatalf("logged a failover after cancellation:\n%s", logs.String())
+	}
+}
+
 func TestV5RequestWithBackupKeepsCustomOriginIsolated(t *testing.T) {
 	transport := &seriesDetailTestTransport{
 		respond: func(req *Request) (*Response, error) {
