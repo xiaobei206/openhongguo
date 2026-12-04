@@ -56,16 +56,27 @@ func (c *Client) v5RequestWithBackup(ctx context.Context, p *DeviceProfile, meth
 			if errors.Is(requestErr, ErrAnonymousLimited) {
 				httpStatus = "2xx"
 			}
+			apiCode, businessCode, businessName := "", "", ""
 			var apiErr *APIError
-			if errors.As(requestErr, &apiErr) && apiErr.HTTPStatus > 0 {
-				httpStatus = strconv.Itoa(apiErr.HTTPStatus)
+			if errors.As(requestErr, &apiErr) {
+				if apiErr.HTTPStatus > 0 {
+					httpStatus = strconv.Itoa(apiErr.HTTPStatus)
+				}
+				apiCode = apiErr.Code
 			}
 			var codeErr *CodeError
-			if errors.As(requestErr, &codeErr) && codeErr.HTTPStatus > 0 {
-				httpStatus = strconv.Itoa(codeErr.HTTPStatus)
+			if errors.As(requestErr, &codeErr) {
+				if codeErr.HTTPStatus > 0 {
+					httpStatus = strconv.Itoa(codeErr.HTTPStatus)
+				}
+				if codeErr.Code != 0 {
+					businessCode = strconv.Itoa(codeErr.Code)
+				}
+				businessName = codeErr.Name
 			}
-			c.logger.Printf("v5 response method=%s path=%s host=%s http_status=%s result=error error_type=%T",
-				method, path, strings.TrimPrefix(origin, "https://"), httpStatus, requestErr)
+			c.logger.Printf("v5 response method=%s path=%s host=%s http_status=%s result=error error_type=%T error_class=%s api_code=%s business_code=%s business_name=%s",
+				method, path, strings.TrimPrefix(origin, "https://"), httpStatus, requestErr,
+				v5RequestFailureClass(requestErr), apiCode, businessCode, businessName)
 		}
 		lastErr = requestErr
 		// A transport can fail because the caller cancelled its context. Do not
