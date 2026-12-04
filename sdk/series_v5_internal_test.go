@@ -494,6 +494,8 @@ func TestV5RequestWithBackupDoesNotRetryRateLimit(t *testing.T) {
 		},
 	}
 	client, profile := newSeriesDetailTestClient(t, transport, "")
+	var logs bytes.Buffer
+	client.logger = log.New(&logs, "", 0)
 	_, err := client.v5RequestWithBackup(context.Background(), profile, "GET", protocol.PathRankCells,
 		protocol.PlaybackShortRankPairs(client.identity(profile), "human", "", protocol.ShortCursor{}), nil)
 	if !errors.Is(err, ErrRateLimited) {
@@ -501,6 +503,9 @@ func TestV5RequestWithBackupDoesNotRetryRateLimit(t *testing.T) {
 	}
 	if len(transport.requests) != 1 {
 		t.Fatalf("rate-limited request made %d attempts, want 1", len(transport.requests))
+	}
+	if !strings.Contains(logs.String(), "http_status=429 result=error") {
+		t.Fatalf("rate-limit diagnostics lost the HTTP status:\n%s", logs.String())
 	}
 }
 
@@ -511,6 +516,8 @@ func TestV5RequestWithBackupDoesNotRetryAuthenticationFailures(t *testing.T) {
 		},
 	}
 	client, profile := newSeriesDetailTestClient(t, transport, "")
+	var logs bytes.Buffer
+	client.logger = log.New(&logs, "", 0)
 	_, err := client.v5RequestWithBackup(context.Background(), profile, "GET", protocol.PathRankCells,
 		protocol.PlaybackShortRankPairs(client.identity(profile), "human", "", protocol.ShortCursor{}), nil)
 	if !errors.Is(err, ErrAuthenticationRequired) {
@@ -518,5 +525,8 @@ func TestV5RequestWithBackupDoesNotRetryAuthenticationFailures(t *testing.T) {
 	}
 	if len(transport.requests) != 1 {
 		t.Fatalf("authentication failure made %d attempts, want 1", len(transport.requests))
+	}
+	if !strings.Contains(logs.String(), "http_status=401 result=error") {
+		t.Fatalf("authentication diagnostics lost the HTTP status:\n%s", logs.String())
 	}
 }
