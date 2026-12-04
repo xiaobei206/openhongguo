@@ -1065,3 +1065,32 @@ func TestParsePlaybackReadsVideoTabGroup(t *testing.T) {
 		t.Fatalf("stream = %+v", playback.Streams[0])
 	}
 }
+
+func TestParsePlaybackUnwrapsDynamicTypeOneGroup(t *testing.T) {
+	const episodeID = "7100000000000317"
+	model := map[string]any{
+		"status": 10,
+		"video_id": "dynamic-video",
+		"media_type": "video",
+		"video_duration": 12,
+		"video_list": []any{},
+	}
+	raw, err := json.Marshal(map[string]any{
+		"code": 0,
+		"data": map[string]any{
+			"1": map[string]any{
+				episodeID: map[string]any{"video_model": model},
+			},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pb, err := ParsePlayback(raw, episodeID)
+	if err != nil {
+		t.Fatalf("ParsePlayback Dynamic group: %v", err)
+	}
+	if pb == nil || pb.VideoID != "dynamic-video" || pb.DurationSeconds != 12 {
+		t.Fatalf("playback = %+v", pb)
+	}
+}
