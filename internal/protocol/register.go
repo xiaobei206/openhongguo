@@ -215,9 +215,9 @@ func ParseRegister(raw []byte) (RegisterResult, error) {
 		DeviceIDLegacy  flexString `json:"device_id"`
 		InstallID       flexString `json:"install_id_str"`
 		InstallIDLegacy flexString `json:"install_id"`
-		KlinkEGDI flexString `json:"klink_egdi"`
-		EGDI      flexString `json:"egdi"`
-		NewUser   int        `json:"new_user"`
+		KlinkEGDI       flexString `json:"klink_egdi"`
+		EGDI            flexString `json:"egdi"`
+		NewUser         int        `json:"new_user"`
 	}
 	if err := json.Unmarshal(raw, &env); err != nil {
 		return RegisterResult{}, err

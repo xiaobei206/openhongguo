@@ -128,12 +128,12 @@ func NewClient(opts Options) (*Client, error) {
 		episodeTypes:  make(map[string]model.ContentType),
 		retryAttempts: attempts,
 		deviceResets:  resets,
-		transport:             transport, profileStore: opts.ProfileStore,
+		transport:     transport, profileStore: opts.ProfileStore,
 		miniReelRegisterOrigin: miniReg,
-		signer:         opts.Signer,
-		playbackSigner: sign.NewPlaybackV5Signer(opts.Clock().UnixMilli()),
-		authProvider:   opts.AuthProvider,
-		logger:         opts.Logger, clock: opts.Clock,
+		signer:                 opts.Signer,
+		playbackSigner:         sign.NewPlaybackV5Signer(opts.Clock().UnixMilli()),
+		authProvider:           opts.AuthProvider,
+		logger:                 opts.Logger, clock: opts.Clock,
 		apiOrigin: api, registerOrigin: reg, activationOrigin: activation, distOrigin: dist,
 	}, nil
 }

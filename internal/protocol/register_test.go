@@ -146,7 +146,6 @@ func TestBuildHeartbeatBodyRejectsMissingExistingIDs(t *testing.T) {
 	}
 }
 
-
 func TestParseRegisterAcceptsMiniReelIdentityAliases(t *testing.T) {
 	got, err := ParseRegister([]byte(`{"device_id":"711","install_id":"722","egdi":"fixture-egdi"}`))
 	if err != nil {
