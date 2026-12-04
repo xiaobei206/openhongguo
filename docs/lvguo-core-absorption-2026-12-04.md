@@ -471,3 +471,16 @@ CI 状态仍未改变：该 SHA 的 combined status 为空，Actions 最新可�
 
 GitHub Checks 对该代码 SHA 仍无状态；最近的全平台成功运行仍对应 `35f9e094d7f753fbfa4ccbecaf7f688a999e6abd`。本地没有仓库 clone 运行环境，所以还未执行本地 `go test ./...` / `go vet ./...`。最新提交保持“已提交、CI 未验证”。
 
+### 12.13 V5 / VideoTab 回退边界继续扩充
+
+- `cac5fe742038d38df66ce252eabb4396f3531de7` 与 `68e2a586ccb31af1b51551132030cf08c558682a` — 成功响应日志也追加 route 标签；共享 V5 记录 `route=mobile_v5`，VideoTab 记录 `route=video_tab`，并统一为 method/path/host/`http_status=2xx`/result/response_bytes。
+- `a13a4fd68e440a6a3bc5ac72ea2f631a16f60074`、`f1db530ecb6eb8af7047ab0c2c46346a5ef57311` — 分别补足 VideoTab 与共享 V5 成功日志 route 标签断言。
+- `e01fe24ca7d33bd760cbde40291ff9cf657eb48b` — 新增主站传输错误、备用站成功的回归，检查 host 顺序、`transport_error` 分类以及不记录底层原始错误文本。
+- `f519b0dae4265e3900b62392053ce113e5a739b8` — 增加 HTTP 400 与业务码 100103 两种参数错误案例，确保不触发 host failover。
+- `d1bb3e3c1237944cd1b1d858f6ede50d706f990a` 与 `0221066e9bfd61173052fd57769a6dad22bf29b0` — 覆盖 VideoTab 在 HTTP 404/405 时切到备用 host，并整理测试诊断换行。
+- `3f1eb0ced04c480277c0bf1566b2a58e9cf4fc2e` — 断言 404/405 时真实请求顺序为 VideoTab B → A，不仅依靠日志推断。
+
+截至本节更新前，最新代码 SHA 为 `3f1eb0ced04c480277c0bf1566b2a58e9cf4fc2e`；`sdk/series_v5_internal_test.go` 当前有 17 个测试函数，未发现重名。它们分别覆盖 V5 主备的 502/传输错误/空响应/自定义 host 隔离/认证/限流/参数失败/取消，以及 VideoTab 的 502/404/405/认证/限流/取消、完整 query/headers 和诊断边界。
+
+Actions 仍没有当前代码提交的执行记录，最近的全平台成功 SHA 仍为 `35f9e094d7f753fbfa4ccbecaf7f688a999e6abd`。由于当前连接器无法触发工作流且本地无法 clone，新的测试保持“待 CI 实际执行”，不能称为已通过。
+
