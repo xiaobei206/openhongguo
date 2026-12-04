@@ -598,6 +598,7 @@ func TestV5RequestWithBackupLogsCorrectAttemptFields(t *testing.T) {
 		"v5 response method=GET path=" + protocol.PathRankCells + " host=api5-normal-sinfonlinea.fqnovel.com http_status=502 result=error error_type=",
 		"method=GET path=" + protocol.PathRankCells + " host=api3-normal-sinfonlinea.fqnovel.com attempt=2/2 body_bytes=0",
 		"v5 response method=GET path=" + protocol.PathRankCells + " host=api3-normal-sinfonlinea.fqnovel.com http_status=2xx result=ok response_bytes=",
+		"route=mobile_v5",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("diagnostic logs missing %q:\n%s", want, got)
