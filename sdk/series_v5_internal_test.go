@@ -362,6 +362,15 @@ func TestVideoTabRetriesUnavailableRouteOnBackup(t *testing.T) {
 			if len(transport.requests) != 2 {
 				t.Fatalf("HTTP %d made %d requests, want primary + backup", status, len(transport.requests))
 			}
+			for i, wantHost := range []string{"api5-normal-sinfonlineb.fqnovel.com", "api5-normal-sinfonlinea.fqnovel.com"} {
+				u, err := url.Parse(transport.requests[i].URL)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if u.Hostname() != wantHost {
+					t.Errorf("attempt %d host = %q, want %q", i+1, u.Hostname(), wantHost)
+				}
+			}
 			want := "playback video_tab failover from=api5-normal-sinfonlineb.fqnovel.com to=api5-normal-sinfonlinea.fqnovel.com reason=v5_route_unavailable"
 			if !strings.Contains(logs.String(), want) {
 				t.Fatalf("missing route failover diagnostic %q:\n%s", want, logs.String())
