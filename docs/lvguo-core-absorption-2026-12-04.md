@@ -327,3 +327,17 @@ Open 的 `ShortRank` 使用同一个 `/reading/bookapi/bookmall/cell/change/v1/`
 
 继续工作时仍按第 11 节逐接口证据矩阵推进：优先补足 PLAY-01 的 multi/dynamic 路线字段对照，并只迁移能同时确认路径、method、请求体和调用链的端点；未有协议证据的旧 SignGET/SignPOST 接口保持待审计，不以猜测做全局替换。
 
+### PLAY-01 路线字段对照的增量结果
+
+复核 Green Core 的 play routes（上游 core source 中的 play_single、play_multi_model、play_video_tab）后，确认 VideoTab 的 signed query 已包含 Green 对应的基础设备画像与以下端点参数：video_id、video_id_type=0、device_level=1、need_all_video_definition=true、need_mp4_align=false、use_os_player=false、video_platform=1024、source=0、from_video_id 空值。
+
+在 dynamic 路线中发现一个可直接对齐的请求体差异：Green 的 MGetVideoModelV2Request 在 biz_param 中额外携带 caller_scene="player"；Open 的 PlaybackV5BodyFor 原本缺少该字段。已将 caller_scene 添加到仅供动态 V5 路线使用的 PlaybackV5BodyFor，并加入 TestPlaybackV5BodyIncludesDynamicPlayerScene，覆盖 caller_scene、dr_scene、mixed_video_id_map、device_level 和 video_platform。旧 legacy 路线仍使用独立的 PlaybackBody 与旧签名，不会被这项修改改变。
+
+对于 single 路线，当前 Open 的请求体与 Green 默认配置仍有差异：Green 的默认 device_level=1、video_platform=3，且 body 字段较少；Open 仍采用本项目既有 native capture 形状（默认 device_level=3，并带 content_type/source 等字段）。没有新的同版本真实请求捕获能消除这个证据冲突，因此保留现状、继续标记待验证，不为了表面对齐而直接改请求体。
+
+本次 dynamic body 修复与测试提交：
+- c1811fbc178fb57ff0f73f109c38563ff55dc800 — 补齐 dynamic V5 body 的 caller_scene。
+- 762d126d1801bcc36c5d6872e5cb13742f5d4c83 — 增加 dynamic V5 body 字段回归测试。
+
+截至当前，GitHub Checks / Actions 仍未返回上述最新 HEAD（762d126d1801bcc36c5d6872e5cb13742f5d4c83）的新 CI 记录；本项实现及测试已提交，但在远端 CI 被观察到前，不标记为验证通过。
+
