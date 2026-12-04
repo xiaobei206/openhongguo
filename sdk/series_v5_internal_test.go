@@ -730,6 +730,38 @@ func TestV5RequestWithBackupDoesNotRetryRateLimit(t *testing.T) {
 	}
 }
 
+func TestV5RequestWithBackupDoesNotRetryParameterErrors(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		status int
+		body   string
+	}{
+		{name: "HTTP 400", status: 400, body: `{"code":400,"message":"invalid request"}`},
+		{name: "business parameter error", status: 200, body: `{"code":100103,"message":"invalid parameter"}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			transport := &seriesDetailTestTransport{
+				respond: func(req *Request) (*Response, error) {
+					return &Response{
+						StatusCode: tc.status,
+						Headers:    map[string]string{"Content-Type": "application/json"},
+						Body:       []byte(tc.body),
+					}, nil
+				},
+			}
+			client, profile := newSeriesDetailTestClient(t, transport, "")
+			_, err := client.v5RequestWithBackup(context.Background(), profile, "GET", protocol.PathRankCells,
+				protocol.PlaybackShortRankPairs(client.identity(profile), "human", "", protocol.ShortCursor{}), nil)
+			if err == nil {
+				t.Fatal("parameter failure unexpectedly succeeded")
+			}
+			if len(transport.requests) != 1 {
+				t.Fatalf("%s caused %d requests; parameter failures must not switch host", tc.name, len(transport.requests))
+			}
+		})
+	}
+}
+
 func TestV5RequestWithBackupDoesNotRetryAuthenticationFailures(t *testing.T) {
 	transport := &seriesDetailTestTransport{
 		respond: func(req *Request) (*Response, error) {
