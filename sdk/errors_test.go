@@ -48,6 +48,22 @@ func TestReadAnonymousPreservesHTTPStatusOnTypedErrors(t *testing.T) {
 	if codeErr.HTTPStatus != 200 {
 		t.Fatalf("business HTTPStatus = %d, want 200", codeErr.HTTPStatus)
 	}
+
+	_, err = readAnonymous(&Response{
+		StatusCode: 200,
+		Headers:    map[string]string{"Content-Type": "application/json"},
+		Body:       []byte(`{"code":"auth_required","message":"please log in"}`),
+	})
+	if !errors.Is(err, ErrAuthenticationRequired) {
+		t.Fatalf("string auth code = %v, want authentication required", err)
+	}
+	var authAPIError *APIError
+	if !errors.As(err, &authAPIError) || authAPIError.HTTPStatus != 200 {
+		t.Fatalf("string auth error = %#v, want HTTP status 200", err)
+	}
+	if stringsContains(err.Error(), "please log in") {
+		t.Fatalf("string auth error leaked server message: %v", err)
+	}
 }
 
 func TestAccountAndDRMErrorsStayDistinct(t *testing.T) {
