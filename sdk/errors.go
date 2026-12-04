@@ -55,7 +55,8 @@ var (
 type APIError struct {
 	// HTTPStatus 是响应状态码。
 	HTTPStatus int
-	// Code 是失败所带的服务端错误码；若只是普通 HTTP 失败，客户端将其留空。
+	// Code 是规范化的失败分类码（如 auth_required / rate_limited）；
+	// 未分类的 HTTP 状态失败会将其留空。
 	Code    string
 	Message string
 }
