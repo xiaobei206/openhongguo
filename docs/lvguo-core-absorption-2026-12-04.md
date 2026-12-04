@@ -389,3 +389,17 @@ Open 的 `ShortRank` 使用同一个 `/reading/bookapi/bookmall/cell/change/v1/`
 
 本节更新时，最新主线代码提交为 `4edc520f7cb31cee1e31a5a782d32ef6d1041f1c`。截至查询时，Actions 列表仍只显示最后一次成功运行在 `35f9e094d7f753fbfa4ccbecaf7f688a999e6abd`，没有这些后续提交对应的运行；本轮改动仍标注为“已提交，CI 未验证”。此处只根据源码默认端点和本地模拟 transport 验证回退契约，没有真实红果服务的在线确认。
 
+### 12.6 诊断状态码保真与 VideoTab 回退边界测试
+
+为避免路径级 V5 日志在认证与限流响应上丢失可用的 HTTP 状态，`sdk/client.go:readAnonymous` 现将 HTTP 401/403/429 映射为携带真实 `HTTPStatus` 与通用错误文本的 `APIError`。其 `errors.Is` 行为仍分别对应原来的 `ErrAuthenticationRequired` / `ErrRateLimited`，没有把服务端原文写入该错误的 `Error()` 输出。对业务 JSON 错误，`CodeError.HTTPStatus` 现记录实际 HTTP 状态；字符串形式的认证业务码也返回安全文本的类型化错误并保留状态，因此 HTTP 200 + 业务认证失败不会被误记成未知网络状态。
+
+- `8580404e0e954dec4ea1bc6a0bfb03ef4af5018a` — 认证、限流与业务错误补齐 HTTP 状态。
+- `8caf77e989dfb0a0d296e91f88be4e971f041d19` — 更新 `CodeError` 的字段文档。
+- `6509bd884eb8f68651163608d438ba8507e4c816` — 覆盖 401/403/429 与 HTTP 200 业务错误的状态码保真和哨兵兼容。
+- `f5e159360e60085410f836439d1005364bfb2a98` — 让字符串形式的认证业务码也保留真实状态。
+- `e6c78db1835c29960089ade93643cdb2ad420ab5` — 增加字符串认证业务码回归并确认错误文本不回显服务端消息。
+- `efac77cdc78c6fc44e1120bf0367c9e9e94e2904` — 认证/限流主备测试断言路径级日志分别显示 HTTP 401/429。
+- `d6f5673558c5bbe256bd3655c01277231134a44a` — VideoTab 在 401/429 时不切换 host 的回归测试。
+
+这些提交补充的是可诊断性和回退行为，不改匿名注册标识、签名头内容或业务请求体。最后一次在 GitHub Actions 中可见的完整通过仍是旧代码 SHA `35f9e094d7f753fbfa4ccbecaf7f688a999e6abd`；GitHub Actions 当前没有这些后续提交对应的 run。执行环境不能直接访问 GitHub 源码仓库，因此本轮未声称本地 `go test` / `go vet` 已运行；所有新测试仍须在 CI 实际执行后才能标记通过。
+
