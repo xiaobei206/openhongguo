@@ -392,7 +392,7 @@ func TestCLIRejectsLoginAndMapsAccountError(t *testing.T) {
 	}
 	errOut.Reset()
 	code = Run(context.Background(), []string{"discover"}, Dependencies{Service: client, Profiles: store, Stdout: io.Discard, Stderr: &errOut})
-	if code != ExitUnavailable || !strings.Contains(errOut.String(), "authentication required") {
+	if code != ExitUnavailable || !strings.Contains(errOut.String(), "auth_required") {
 		t.Fatalf("auth code=%d err=%s", code, errOut.String())
 	}
 	if strings.Contains(errOut.String(), "DRM") {
