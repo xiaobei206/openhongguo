@@ -319,7 +319,8 @@ func TestVideoTabRetriesTransientFailureOnBackup(t *testing.T) {
 		"route=video_tab",
 		"playback video_tab failover from=api5-normal-sinfonlineb.fqnovel.com to=api5-normal-sinfonlinea.fqnovel.com reason=http_5xx",
 		"playback video_tab attempt=2/2 host=api5-normal-sinfonlinea.fqnovel.com signer=v5",
-		"playback video_tab response host=api5-normal-sinfonlinea.fqnovel.com result=ok response_bytes=",
+		"v5 response method=GET path=" + protocol.PathVideoTab + " host=api5-normal-sinfonlinea.fqnovel.com http_status=2xx result=ok response_bytes=",
+		"route=video_tab",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("VideoTab diagnostics missing %q:\n%s", want, got)
