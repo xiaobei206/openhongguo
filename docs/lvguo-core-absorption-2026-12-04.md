@@ -299,3 +299,31 @@ Open 的 `ShortRank` 使用同一个 `/reading/bookapi/bookmall/cell/change/v1/`
 - Green 的 `default_api_configs` 和其高层 `Account::signed` / `call_dynamic_api` 可能提供同路径的不同执行通道（例如 search_suggest）。应把冲突作为发现记录，不能擅自选取对自己有利的一种说法。
 - 路由策略和签名机制必须分列：VideoTab 优先是路线策略；V5/sign_v3/Passport 是签名协议。
 - 当前已迁移的 Suggest、ShortRank、Danmaku 仍须通过完整 CI 和后续真实服务/客户端测试；自动化回归只证明代码契约与本地行为，不证明上游一定接受。
+
+## 12. 2026-12-04 后续复审与诊断回归
+
+### 上游快照更新
+
+后续再次检查了 Amor5207/lvguo-core：
+
+- 仓库最新提交为 faa878c3c781b830c0781114751e5bb0f8dbbcdc（客户端/宿主 v3.1.13 发布），提交范围是跨季自动连播和 Android TV 弹幕区域等宿主/UI 变更。
+- 该提交的 README 仍标注内置 Core 为 1.1.10；本次检查没有从该发布提交发现新的 Core 签名/设备画像协议变更。
+- Core 协议复核仍以既有相关提交 d9cf9b510e34c74f2ef2c17338d36f3ffc277a9b 及 1.1.10 的签名实现为基准。不得把 v3.1.13 宿主 UI 改动误记为 Core 协议升级。
+
+### 本轮诊断缺陷与回归测试
+
+复核新增的 V5 主备请求器时发现，sdk/v5_request.go 的请求日志格式包含 method/path/host/attempt/body_bytes，但实参漏掉了 path，使 host 和 attempt 字段错位并产生 %!s(int=...) / %!d(MISSING) 一类诊断噪声。已修正实参顺序，并增加以下自动化回归：
+
+- TestV5RequestWithBackupLogsCorrectAttemptFields：确认 api5 首次请求和 api3 第二次请求分别记录正确的 path、host、attempt 及 body 字节数，且日志中无格式错误标记。
+- TestV5RequestWithBackupDoesNotLogFailoverAfterCancellation：底层传输触发 context cancellation 后，只允许一次请求；返回取消错误，不记录无法执行的 failover。
+
+随后也修正了取消时的错误处理：V5 请求在准备切换主机前再次检查 context；若调用已被取消，则直接返回 context 错误，不输出误导性的“准备 failover”日志。
+
+### 验证状态与边界
+
+- 此轮改动提交依次为 0f69681dd92817eb56f92ebca67911e37850d61b（修复日志字段）、f87841ca1f73733acbb27377645c1783fc228796（日志字段测试）、808577b0020544ba72cc1dbe4f498b4e6010e16b（取消后停止 failover）、c28b546c588191b0078a7183063b31de649fcad6（取消回归测试）。
+- 截至写本文时，GitHub Checks / Actions 查询尚未返回这些新提交的 CI 记录；因此这些变更目前不能标注为远端 CI 已通过。之前最后一次已确认的全平台 CI 仍是代码 SHA 35f9e094d7f753fbfa4ccbecaf7f688a999e6abd，且当时通过的代码不含本轮日志回归改动。
+- 这些测试验证本地 transport/logger 契约，不等于红果线上服务接受签名，也不代替用户最终的真实客户端人工验证。
+
+继续工作时仍按第 11 节逐接口证据矩阵推进：优先补足 PLAY-01 的 multi/dynamic 路线字段对照，并只迁移能同时确认路径、method、请求体和调用链的端点；未有协议证据的旧 SignGET/SignPOST 接口保持待审计，不以猜测做全局替换。
+
