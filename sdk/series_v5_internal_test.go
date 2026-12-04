@@ -305,15 +305,28 @@ func TestVideoTabRetriesTransientFailureOnBackup(t *testing.T) {
 
 func TestVideoTabDoesNotFailoverAuthenticationOrRateLimit(t *testing.T) {
 	for _, tc := range []struct {
-		name   string
-		status int
-		body   string
-		want   error
+		name    string
+		status  int
+		body    string
+		want    error
+		wantLog string
 	}{
-		{name: "HTTP authentication", status: 401, body: `{"code":401,"message":"unauthorized"}`, want: ErrAuthenticationRequired},
-		{name: "HTTP rate limit", status: 429, body: `{"code":429,"message":"slow down"}`, want: ErrRateLimited},
-		{name: "business authentication", status: 200, body: `{"code":101108,"message":"login required"}`, want: ErrAuthenticationRequired},
-		{name: "business rate limit", status: 200, body: `{"code":100,"message":"rate limit"}`, want: ErrRateLimited},
+		{
+			name: "HTTP authentication", status: 401, body: `{"code":401,"message":"unauthorized"}`,
+			want: ErrAuthenticationRequired, wantLog: "http_status=401 result=error error_class=authentication_required",
+		},
+		{
+			name: "HTTP rate limit", status: 429, body: `{"code":429,"message":"slow down"}`,
+			want: ErrRateLimited, wantLog: "http_status=429 result=error error_class=rate_limited",
+		},
+		{
+			name: "business authentication", status: 200, body: `{"code":101108,"message":"login required"}`,
+			want: ErrAuthenticationRequired, wantLog: "http_status=200 result=error error_class=authentication_required api_code= business_code=101108 business_name=USER_NOT_LOGIN",
+		},
+		{
+			name: "business rate limit", status: 200, body: `{"code":100,"message":"rate limit"}`,
+			want: ErrRateLimited, wantLog: "http_status=200 result=error error_class=rate_limited api_code= business_code=100 business_name=FAST_REJECT",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			transport := &seriesDetailTestTransport{
@@ -326,6 +339,8 @@ func TestVideoTabDoesNotFailoverAuthenticationOrRateLimit(t *testing.T) {
 				},
 			}
 			client, profile := newSeriesDetailTestClient(t, transport, "")
+			var logs bytes.Buffer
+			client.logger = log.New(&logs, "", 0)
 			_, err := client.resolveVideoTab(context.Background(), profile, "7100000000000312")
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("error = %v, want errors.Is(_, %v)", err, tc.want)
@@ -333,10 +348,16 @@ func TestVideoTabDoesNotFailoverAuthenticationOrRateLimit(t *testing.T) {
 			if len(transport.requests) != 1 {
 				t.Fatalf("%s made %d attempts; auth/rate-limit must not switch host", tc.name, len(transport.requests))
 			}
+			if !strings.Contains(logs.String(), tc.wantLog) {
+				t.Errorf("diagnostics missing %q:\\n%s", tc.wantLog, logs.String())
+			}
+			if strings.Contains(logs.String(), tc.body) || strings.Contains(logs.String(), "login required") ||
+				strings.Contains(logs.String(), "unauthorized") || strings.Contains(logs.String(), "slow down") {
+				t.Fatalf("diagnostics leaked business error details:\\n%s", logs.String())
+			}
 		})
 	}
 }
-
 func TestV5RequestWithBackupUsesPrimaryThenResignsForBackup(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
