@@ -414,17 +414,28 @@ func (c *Client) resolveVideoTab(ctx context.Context, p *DeviceProfile, episodeI
 			c.logger.Printf("playback video_tab attempt=%d/%d host=%s signer=v5 profile=shared-device body=none signing_digest=md5(empty)",
 				index+1, len(origins), origin)
 		}
-		raw, _, err := c.doRaw(ctx, "GET", origin+protocol.PathVideoTab+"?"+query, headers, nil)
-		if err == nil && len(raw) > 0 {
+		raw, _, requestErr := c.doRaw(ctx, "GET", origin+protocol.PathVideoTab+"?"+query, headers, nil)
+		if requestErr == nil && len(raw) > 0 {
+			if c.logger != nil {
+				c.logger.Printf("playback video_tab response host=%s result=ok response_bytes=%d",
+					strings.TrimPrefix(origin, "https://"), len(raw))
+			}
 			return raw, nil
 		}
-		lastErr = err
-		if err != nil && !errors.Is(err, ErrAnonymousLimited) && !playbackRouteUnavailable(err) {
-			return nil, err
+		if requestErr == nil {
+			requestErr = ErrAnonymousLimited
 		}
-	}
-	if lastErr == nil {
-		lastErr = ErrAnonymousLimited
+		lastErr = requestErr
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return nil, ctxErr
+		}
+		if index+1 >= len(origins) || (!v5BackupRetryable(requestErr) && !playbackRouteUnavailable(requestErr)) {
+			return nil, requestErr
+		}
+		if c.logger != nil {
+			c.logger.Printf("playback video_tab failover from=%s to=%s reason=%s",
+				strings.TrimPrefix(origin, "https://"), strings.TrimPrefix(origins[index+1], "https://"), v5RequestFailureClass(requestErr))
+		}
 	}
 	return nil, lastErr
 }
