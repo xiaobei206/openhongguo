@@ -762,35 +762,43 @@ func ParsePlayback(raw []byte, episodeID string) (*model.Playback, error) {
 		return nil, fmt.Errorf("playback code %s", env.Code.String())
 	}
 	entry := env.Data
-	if group, ok := entry["1"]; ok {
-		var grouped map[string]json.RawMessage
-		if err := json.Unmarshal(group, &grouped); err != nil {
-			return nil, fmt.Errorf("playback dynamic group is not an object: %w", err)
+	if _, hasModel := entry["video_model"]; !hasModel {
+		selected := false
+		for _, groupName := range []string{"1", "1004", "video_model_data"} {
+			group, ok := env.Data[groupName]
+			if !ok {
+				continue
+			}
+			var grouped map[string]json.RawMessage
+			if err := json.Unmarshal(group, &grouped); err != nil {
+				return nil, fmt.Errorf("playback %s group is not an object: %w", groupName, err)
+			}
+			if row, ok := grouped[episodeID]; ok {
+				var decoded map[string]json.RawMessage
+				if err := json.Unmarshal(row, &decoded); err != nil {
+					return nil, fmt.Errorf("playback entry is not an object: %w", err)
+				}
+				entry = decoded
+				selected = true
+				break
+			}
+			if _, hasModel := grouped["video_model"]; hasModel {
+				entry = grouped
+				selected = true
+				break
+			}
 		}
-		entry = grouped
-	} else if group, ok := entry["1004"]; ok {
-		var grouped map[string]json.RawMessage
-		if err := json.Unmarshal(group, &grouped); err != nil {
-			return nil, fmt.Errorf("playback group is not an object: %w", err)
+		if !selected {
+			row, ok := env.Data[episodeID]
+			if !ok {
+				return nil, fmt.Errorf("playback model missing for requested episode")
+			}
+			var decoded map[string]json.RawMessage
+			if err := json.Unmarshal(row, &decoded); err != nil {
+				return nil, fmt.Errorf("playback entry is not an object: %w", err)
+			}
+			entry = decoded
 		}
-		entry = grouped
-	} else if group, ok := entry["video_model_data"]; ok {
-		var grouped map[string]json.RawMessage
-		if err := json.Unmarshal(group, &grouped); err != nil {
-			return nil, fmt.Errorf("playback video_model_data is not an object: %w", err)
-		}
-		entry = grouped
-	}
-	if _, ok := entry["video_model"]; !ok {
-		row, ok := entry[episodeID]
-		if !ok {
-			return nil, fmt.Errorf("playback model missing for requested episode")
-		}
-		var selected map[string]json.RawMessage
-		if err := json.Unmarshal(row, &selected); err != nil {
-			return nil, fmt.Errorf("playback entry is not an object: %w", err)
-		}
-		entry = selected
 	}
 	var envelopeExpiry int64
 	for _, fields := range []map[string]json.RawMessage{entry, env.Data} {
