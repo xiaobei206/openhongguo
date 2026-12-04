@@ -161,45 +161,7 @@ func (c *Client) seriesRequest(ctx context.Context, p *DeviceProfile, path strin
 // multi_video_detail. Unlike the compressed playback model routes, detail
 // requests use an uncompressed JSON body.
 func (c *Client) seriesV5Request(ctx context.Context, p *DeviceProfile, path string, body []byte) ([]byte, error) {
-	origins := []string{c.apiOrigin}
-	if c.apiOrigin == defaultAPIOrigin {
-		origins = append(origins, defaultV5BackupOrigin)
-	}
-	var lastErr error
-	for index, origin := range origins {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		ticket := c.clock().UnixMilli()
-		query, signed, err := c.playbackSigner.Sign(protocol.PlaybackV5Pairs(c.identity(p)), ticket, body, nil)
-		if err != nil {
-			return nil, err
-		}
-		headers := anonymousHeaders(c, p, ticket, signed)
-		headers["User-Agent"] = protocol.PlaybackUserAgent(c.deviceOf(p))
-		headers["Accept"] = "application/json"
-		if c.logger != nil {
-			c.logger.Printf("series request method=POST path=%s host=%s signer=v5 attempt=%d/%d body_bytes=%d",
-				path, strings.TrimPrefix(origin, "https://"), index+1, len(origins), len(body))
-		}
-		raw, _, requestErr := c.doRaw(ctx, "POST", origin+path+"?"+query, headers, body)
-		if requestErr == nil {
-			if c.logger != nil {
-				c.logger.Printf("series response path=%s host=%s signer=v5 result=ok response_bytes=%d",
-					path, strings.TrimPrefix(origin, "https://"), len(raw))
-			}
-			return raw, nil
-		}
-		lastErr = requestErr
-		if c.logger != nil {
-			c.logger.Printf("series response path=%s host=%s signer=v5 result=error error_type=%T",
-				path, strings.TrimPrefix(origin, "https://"), requestErr)
-		}
-		if index+1 >= len(origins) || !v5BackupRetryable(requestErr) {
-			return nil, requestErr
-		}
-	}
-	return nil, lastErr
+	return c.v5RequestWithBackup(ctx, p, "POST", path, protocol.PlaybackV5Pairs(c.identity(p)), body)
 }
 
 // v5BackupRetryable mirrors the upstream detail client's bounded retry
