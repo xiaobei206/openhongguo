@@ -298,10 +298,13 @@ func TestVideoTabDoesNotFailoverAuthenticationOrRateLimit(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		status int
+		body   string
 		want   error
 	}{
-		{name: "authentication", status: 401, want: ErrAuthenticationRequired},
-		{name: "rate limit", status: 429, want: ErrRateLimited},
+		{name: "HTTP authentication", status: 401, body: `{"code":401,"message":"unauthorized"}`, want: ErrAuthenticationRequired},
+		{name: "HTTP rate limit", status: 429, body: `{"code":429,"message":"slow down"}`, want: ErrRateLimited},
+		{name: "business authentication", status: 200, body: `{"code":101108,"message":"login required"}`, want: ErrAuthenticationRequired},
+		{name: "business rate limit", status: 200, body: `{"code":100,"message":"rate limit"}`, want: ErrRateLimited},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			transport := &seriesDetailTestTransport{
@@ -309,7 +312,7 @@ func TestVideoTabDoesNotFailoverAuthenticationOrRateLimit(t *testing.T) {
 					return &Response{
 						StatusCode: tc.status,
 						Headers:    map[string]string{"Content-Type": "application/json"},
-						Body:       []byte(`{"code":0,"message":"rejected"}`),
+						Body:       []byte(tc.body),
 					}, nil
 				},
 			}
@@ -319,7 +322,7 @@ func TestVideoTabDoesNotFailoverAuthenticationOrRateLimit(t *testing.T) {
 				t.Fatalf("error = %v, want errors.Is(_, %v)", err, tc.want)
 			}
 			if len(transport.requests) != 1 {
-				t.Fatalf("HTTP %d made %d attempts; auth/rate-limit must not switch host", tc.status, len(transport.requests))
+				t.Fatalf("%s made %d attempts; auth/rate-limit must not switch host", tc.name, len(transport.requests))
 			}
 		})
 	}
