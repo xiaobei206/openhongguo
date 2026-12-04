@@ -380,7 +380,8 @@ func playbackRouteUnavailable(err error) bool {
 }
 
 // resolveVideoTab asks the bodyless video_tab route for the episode model.
-// It is the preferred single-episode route, with a host failover for empty or unavailable responses.
+// It is preferred first and uses bounded host failover for empty/transient failures
+// and unavailable routes; authentication and rate-limit errors do not switch hosts.
 func (c *Client) resolveVideoTab(ctx context.Context, p *DeviceProfile, episodeID string) ([]byte, error) {
 	// []byte{} means MD5(empty) to PlaybackV5Signer. nil means a 16-byte zero
 	// digest and is not equivalent. The actual GET remains bodyless.
