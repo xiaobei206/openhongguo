@@ -16,13 +16,53 @@ func testMP4Box(kind string, payload []byte) []byte {
 	return out
 }
 
+func testHEVCVPS(requiredDPB uint64, level byte) []byte {
+	var bits []byte
+	writeBits := func(value uint64, count int) {
+		for bit := count - 1; bit >= 0; bit-- {
+			bits = append(bits, byte((value>>uint(bit))&1))
+		}
+	}
+	writeUE := func(value uint64) {
+		codeNum := value + 1
+		width := 0
+		for n := codeNum; n > 0; n >>= 1 {
+			width++
+		}
+		writeBits(0, width-1)
+		writeBits(codeNum, width)
+	}
+
+	// Minimal single-sublayer VPS prefix through sub_layer_ordering_info.
+	writeBits(0, 12) // VPS id, layer flags and max layers
+	writeBits(0, 3)  // max_sub_layers_minus1
+	writeBits(0, 17) // temporal nesting flag and reserved bits
+	writeBits(0, 88) // general profile/tier/compatibility/constraints
+	writeBits(uint64(level), 8)
+	writeBits(1, 1) // ordering information is present for every sublayer
+	writeUE(requiredDPB - 1)
+	writeUE(0)
+	writeUE(0)
+	for len(bits)%8 != 0 {
+		bits = append(bits, 0)
+	}
+
+	nal := []byte{0x40, 0x01}
+	for i := 0; i < len(bits); i += 8 {
+		var b byte
+		for j := 0; j < 8; j++ {
+			b = (b << 1) | bits[i+j]
+		}
+		nal = append(nal, b)
+	}
+	return nal
+}
+
 func testHEVCMoov() []byte {
 	hvcc := make([]byte, 23)
 	hvcc[0], hvcc[1], hvcc[12], hvcc[22] = 1, 1, 186, 2
 
-	vps := make([]byte, 18)
-	vps[0], vps[1] = 0x40, 0x01
-	vps[17] = 186
+	vps := testHEVCVPS(8, 186)
 	sps := make([]byte, 15)
 	sps[0], sps[1] = 0x42, 0x01
 	sps[14] = 186
@@ -52,6 +92,48 @@ func testHEVCMoov() []byte {
 	return testMP4Box("moov", track)
 }
 
+func TestHEVCLevelIDRespectsDPB(t *testing.T) {
+	tests := []struct {
+		name       string
+		width      uint64
+		height     uint64
+		requiredDPB uint64
+		want       byte
+	}{
+		{name: "1080p with six frames", width: 1920, height: 1080, requiredDPB: 6, want: 123},
+		{name: "1080p with eight frames", width: 1920, height: 1080, requiredDPB: 8, want: 150},
+		{name: "720p with seven frames", width: 1280, height: 720, requiredDPB: 7, want: 120},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := hevcLevelIDFor(test.width, test.height, test.requiredDPB); got != test.want {
+				t.Fatalf("hevcLevelIDFor() = %d, want %d", got, test.want)
+			}
+		})
+	}
+}
+
+func TestParseHEVCVPSMaxDPB(t *testing.T) {
+	for _, want := range []uint64{6, 8} {
+		got, ok := parseHEVCVPSMaxDPB(testHEVCVPS(want, 186))
+		if !ok || got != want {
+			t.Fatalf("parseHEVCVPSMaxDPB() = %d, %v; want %d, true", got, ok, want)
+		}
+	}
+	if _, ok := parseHEVCVPSMaxDPB([]byte{0x40, 0x01}); ok {
+		t.Fatal("expected an incomplete VPS to be rejected")
+	}
+}
+
+func TestPatchHEVCNALLevelSkipsEmulationPreventionByte(t *testing.T) {
+	nal := []byte{0x40, 0x01, 0x00, 0x00, 0x03, 186}
+	if !patchHEVCNALLevel(nal, 2, 150) {
+		t.Fatal("expected the target RBSP byte to be patched")
+	}
+	if got := nal[5]; got != 150 {
+		t.Fatalf("patched VPS level = %d, want 150", got)
+	}
+}
 func TestNormalizeHEVCLevelRepairsHvccVPSAndSPS(t *testing.T) {
 	moov := testHEVCMoov()
 	if !patchHEVCLevel(moov) {
@@ -61,15 +143,15 @@ func TestNormalizeHEVCLevelRepairsHvccVPSAndSPS(t *testing.T) {
 	if hvccAt < 0 || hvccAt+16 >= len(moov) {
 		t.Fatal("hvcC not found")
 	}
-	if got := moov[hvccAt+16]; got != 123 {
-		t.Fatalf("hvcC level = %d, want 123", got)
+	if got := moov[hvccAt+16]; got != 150 {
+		t.Fatalf("hvcC level = %d, want 150", got)
 	}
 	vps, sps := false, false
 	for i := 0; i+2 < len(moov); i++ {
-		if i+18 <= len(moov) && moov[i] == 0x40 && moov[i+1] == 0x01 && moov[i+17] == 123 {
+		if i+18 <= len(moov) && moov[i] == 0x40 && moov[i+1] == 0x01 && moov[i+17] == 150 {
 			vps = true
 		}
-		if i+15 <= len(moov) && moov[i] == 0x42 && moov[i+1] == 0x01 && moov[i+14] == 123 {
+		if i+15 <= len(moov) && moov[i] == 0x42 && moov[i+1] == 0x01 && moov[i+14] == 150 {
 			sps = true
 		}
 	}
