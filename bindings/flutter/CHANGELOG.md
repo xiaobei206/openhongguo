@@ -1,3 +1,10 @@
+## 1.0.8
+
+- Respect the HEVC VPS decoded-picture-buffer requirement when normalizing MP4 levels. Choose a level that satisfies both picture size/frame-rate limits and the stream's declared DPB capacity, avoiding an invalid downgrade of 1080p streams that require eight reference frames.
+- Parse VPS data from the hvcC parameter-set arrays, use a conservative fallback when the VPS is absent or malformed, and patch VPS/SPS level bytes with an emulation-prevention-aware scanner without changing MP4 box or sample sizes.
+- Add regression coverage for six- versus eight-frame 1080p requirements, seven-frame 720p requirements, VPS Exp-Golomb parsing, malformed VPS input, and RBSP emulation-prevention bytes.
+- No public SDK API, binding ABI, signing, or playback-route changes.
+
 ## 1.0.7
 
 - Add an independent MiniReel playback identity with a dedicated Passport-style registration request, response envelope parsing, and best-effort activation; keep the catalog device profile and persistence untouched.
