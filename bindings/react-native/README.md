@@ -93,7 +93,7 @@ console.log(playback.streams.map((s) => `${s.definition} ${s.url}`));
    ```sh
    npm install
    npm pack
-   npm install /path/to/react-native-openhongguo-1.0.7.tgz
+   npm install /path/to/react-native-openhongguo-1.0.8.tgz
    ```
 
 | 命令 | 作用 |
