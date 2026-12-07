@@ -581,3 +581,44 @@ Actions 仍没有当前代码提交的执行记录，最近的全平台成功 SH
 | Playback `110001` | Refresh MiniReel then retry the same current route once; if still rejected, existing bounded shared-profile rotation remains |
 | Shared reset invalidation | Implemented; integration test covers new MiniReel ID after shared rotation |
 | Current upstream/live playback | Pending; fake-server CI does not prove it |
+
+
+## 2026-12-07 — lvguo-core 1.2.0–1.2.3 增量审计与 HEVC DPB 吸收
+
+### 上游快照
+
+- `Amor5207/lvguo-core` `main` 当前 HEAD：`16355d593d1ee5499a9350c48a579ca4d6950fce`（客户端 v3.2.3）。
+- 12 月 6 日 Core 1.2.0（`e554cb4`）：创作者资料与主页、多设备弹幕优选合并、新弹幕处理、DNS/CDN 节点优选、HEVC 元数据兼容等。
+- 12 月 7 日 Core 1.2.1（`acc7406`）：推荐流分页去重和曝光过滤参数、Android SDK 等。
+- 12 月 7 日 Core 1.2.2（`74a4345`）：详情首集预热默认清晰度改为 1080p，以及 PC/Web 播放卡顿和 GPU 绘制优化。
+- 12 月 7 日 Core 1.2.3（`2a976d4`）：HEVC 等级选择增加 VPS DPB 约束，并修复其 Rust CENC MediaServer 对流式分片边界处带内 VPS/SPS 参数集的处理。
+
+### 与 openhongguo 的差异判断
+
+本轮只有 Core 1.2.3 的 DPB 判断与本项目当前实现直接重叠。
+
+此前 `internal/media/hevc.go` 的 `hevcLevelIDFor(width, height)` 只按画面尺寸及保守 60fps 估算选择等级，没有读取 VPS 的 `vps_max_dec_pic_buffering_minus1`。例如 1080p、需要 8 帧 DPB 的片源，不能被降成仅满足 6 帧 DPB 的 Level 4.1；应继续选择可满足 DPB 容量的等级（该例为 Level 5.0）。
+
+本轮在 openhongguo 中独立实现了对应逻辑：
+
+- 根据 HEVC Table A.8 计算候选等级对应的 `MaxDpbSize`，选等级时同时检查像素数、估算像素速率和 VPS 声明的 DPB 帧数。
+- 从 `hvcC` 参数集数组提取 VPS，按 RBSP 位流解析 sub-layer ordering 信息和 Exp-Golomb 编码的 DPB 数值；缺少或无法解析 VPS 时按 8 帧作保守处理。
+- VPS/SPS 等级字节统一使用逐字节、识别 emulation-prevention byte 的扫描器修正；不改变 MP4 box 长度或媒体样本数据。
+- 增加 1080p 6/8 帧、720p 7 帧、VPS 解析和防竞争字节扫描的回归测试。
+
+调用范围已经核实：`internal/media/media.go` 中 `Launcher.Decrypt` 在 FFmpeg 把 CENC MP4 解密到完整文件后调用 `NormalizeHEVCLevelFile`。因此本次修复覆盖 CLI 的解密落盘与元数据归一化路径，不代表实时网络播放管线的流式 chunk 修复。
+
+**未吸收的上游改动：**
+
+- Core 1.2.3 的 `hevc_trailing_split` / pending-chunk 暂存属于上游 Rust MediaServer 在 CENC 流式响应中跨 TCP 分片处理带内参数集的逻辑；本项目当前归一化函数面对的是 FFmpeg 输出的完整 MP4 文件，两者的数据路径不同，不能机械移植。
+- Core 1.2.1 推荐流去重参数面向绿果自己的 feed/Home RPC，不等于 openhongguo 现有目录、搜索、榜单接口契约。
+- Core 1.2.0 的创作者 API、多设备弹幕、DNS/CDN 调度，以及 1.2.2 的客户端 UI/GPU/预热行为，不属于本次必须同步的 SDK 修复范围。
+- 绿果仓库标注 GPL-3.0，而 openhongguo 采用 Apache-2.0。本轮只根据公开协议与 H.265 标准独立实现所需行为，没有把上游 Rust 实现复制进本仓库。
+
+### 本轮提交与发布门禁
+
+- HEVC 实现提交：`a9f7b42d0594550f800a1dd328c9f26cdf29b332`。
+- 回归测试提交：`28019e44d7c2649b42380d0faa450ddd6e409e51`。
+- 精确测试 SHA 的 CI run：[#47843019235](https://github.com/xiaobei206/openhongguo/actions/runs/47843019235)。记录本节时该 run 仍为 pending；较早实现提交的 run 因后续测试提交触发同组 CI 而未形成最终验收证据。
+- release note 已预备在 `bindings/flutter/CHANGELOG.md` 的 `1.0.8` 小节；正式发布开关 `.release-version` 仍为 `1.0.7`。在精确 SHA CI 成功并确认全平台 prepare-release 构建前，不得把 `v1.0.8` 描述为已发布。
+- 本轮不改变公开 SDK API、绑定 ABI、签名方案或播放路由；代码 CI、全平台打包、真实上游媒体验收及实际设备播放验收须分别记录，不能互相替代。
