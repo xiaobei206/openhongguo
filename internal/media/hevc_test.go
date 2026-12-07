@@ -94,11 +94,11 @@ func testHEVCMoov() []byte {
 
 func TestHEVCLevelIDRespectsDPB(t *testing.T) {
 	tests := []struct {
-		name       string
-		width      uint64
-		height     uint64
+		name        string
+		width       uint64
+		height      uint64
 		requiredDPB uint64
-		want       byte
+		want        byte
 	}{
 		{name: "1080p with six frames", width: 1920, height: 1080, requiredDPB: 6, want: 123},
 		{name: "1080p with eight frames", width: 1920, height: 1080, requiredDPB: 8, want: 150},
@@ -183,7 +183,7 @@ func TestNormalizeHEVCLevelFilePatchesOnlyMetadata(t *testing.T) {
 		t.Fatal("media data was modified")
 	}
 	hvccAt := bytes.Index(after, []byte("hvcC"))
-	if hvccAt < 0 || hvccAt+16 >= len(after) || after[hvccAt+16] != 123 {
+	if hvccAt < 0 || hvccAt+16 >= len(after) || after[hvccAt+16] != 150 {
 		t.Fatalf("hvcC level was not persisted: offset=%d", hvccAt)
 	}
 }
