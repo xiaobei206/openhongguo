@@ -64,9 +64,27 @@ func isVisualMP4Sample(kind string) bool {
 	}
 }
 
-func hevcLevelIDFor(width, height uint64) byte {
-	// Level idc, MaxLumaPs and MaxLumaSr. Estimate at 60 fps and choose
-	// the lowest level that can actually contain this frame size and rate.
+// hevcMaxDPBSize applies the HEVC level limits from Table A.8.
+func hevcMaxDPBSize(maxLumaPS, lumaPS uint64) uint64 {
+	if maxLumaPS == 0 {
+		return 0
+	}
+	const maxDpbPicBuf uint64 = 6
+	switch {
+	case lumaPS <= maxLumaPS/4:
+		return min(4*maxDpbPicBuf, 16)
+	case lumaPS <= maxLumaPS/2:
+		return min(2*maxDpbPicBuf, 16)
+	case lumaPS <= (3*maxLumaPS)/4:
+		return min((4*maxDpbPicBuf)/3, 16)
+	default:
+		return maxDpbPicBuf
+	}
+}
+
+// hevcLevelIDFor chooses a level that fits the picture, a conservative 60 fps
+// estimate, and the DPB capacity declared by the stream's VPS.
+func hevcLevelIDFor(width, height, requiredDPB uint64) byte {
 	levels := []struct {
 		idc       byte
 		maxPs     uint64
@@ -86,14 +104,238 @@ func hevcLevelIDFor(width, height uint64) byte {
 		{183, 35_651_584, 2_139_095_040},
 		{186, 35_651_584, 4_278_190_080},
 	}
-	pixels := width * height
-	rate := pixels * 60
+	if requiredDPB == 0 {
+		requiredDPB = 8
+	}
+	lumaPS := width * height
+	lumaSR := lumaPS * 60
 	for _, level := range levels {
-		if pixels <= level.maxPs && rate <= level.maxLumaSr {
+		if lumaPS <= level.maxPs &&
+			lumaSR <= level.maxLumaSr &&
+			hevcMaxDPBSize(level.maxPs, lumaPS) >= requiredDPB {
 			return level.idc
 		}
 	}
 	return 186
+}
+
+type hevcBitReader struct {
+	data []byte
+	pos  int
+}
+
+func (r *hevcBitReader) readBit() (uint8, bool) {
+	if r.pos < 0 || r.pos >= len(r.data)*8 {
+		return 0, false
+	}
+	bit := (r.data[r.pos/8] >> (7 - uint(r.pos&7))) & 1
+	r.pos++
+	return bit, true
+}
+
+func (r *hevcBitReader) readBits(count int) (uint32, bool) {
+	if count < 0 || count > 32 {
+		return 0, false
+	}
+	var value uint32
+	for i := 0; i < count; i++ {
+		bit, ok := r.readBit()
+		if !ok {
+			return 0, false
+		}
+		value = (value << 1) | uint32(bit)
+	}
+	return value, true
+}
+
+func (r *hevcBitReader) skipBits(count int) bool {
+	if count < 0 || r.pos > len(r.data)*8-count {
+		return false
+	}
+	r.pos += count
+	return true
+}
+
+func (r *hevcBitReader) readUE() (uint64, bool) {
+	leadingZeros := 0
+	for {
+		bit, ok := r.readBit()
+		if !ok {
+			return 0, false
+		}
+		if bit != 0 {
+			break
+		}
+		leadingZeros++
+		if leadingZeros > 31 {
+			return 0, false
+		}
+	}
+	if leadingZeros == 0 {
+		return 0, true
+	}
+	suffix, ok := r.readBits(leadingZeros)
+	if !ok {
+		return 0, false
+	}
+	return (uint64(1) << uint(leadingZeros)) - 1 + uint64(suffix), true
+}
+
+// parseHEVCVPSMaxDPB reads the largest vps_max_dec_pic_buffering_minus1
+// value in a VPS and converts it to a frame count.
+func parseHEVCVPSMaxDPB(nal []byte) (uint64, bool) {
+	if len(nal) <= 2 {
+		return 0, false
+	}
+	rbsp := make([]byte, 0, len(nal)-2)
+	zeroCount := 0
+	for _, b := range nal[2:] {
+		if zeroCount == 2 && b == 3 {
+			zeroCount = 0
+			continue
+		}
+		rbsp = append(rbsp, b)
+		if b == 0 {
+			zeroCount++
+		} else {
+			zeroCount = 0
+		}
+	}
+
+	reader := hevcBitReader{data: rbsp}
+	if !reader.skipBits(12) {
+		return 0, false
+	}
+	maxSubLayersMinus1, ok := reader.readBits(3)
+	if !ok || maxSubLayersMinus1 > 6 {
+		return 0, false
+	}
+	if !reader.skipBits(17 + 96) {
+		return 0, false
+	}
+
+	type subLayerFlags struct {
+		profilePresent bool
+		levelPresent   bool
+	}
+	var flags [7]subLayerFlags
+	for i := 0; i < int(maxSubLayersMinus1); i++ {
+		profile, ok := reader.readBit()
+		if !ok {
+			return 0, false
+		}
+		level, ok := reader.readBit()
+		if !ok {
+			return 0, false
+		}
+		flags[i] = subLayerFlags{profilePresent: profile != 0, levelPresent: level != 0}
+	}
+	if maxSubLayersMinus1 > 0 {
+		if !reader.skipBits((8 - int(maxSubLayersMinus1)) * 2) {
+			return 0, false
+		}
+	}
+	for _, flag := range flags[:maxSubLayersMinus1] {
+		if flag.profilePresent && !reader.skipBits(88) {
+			return 0, false
+		}
+		if flag.levelPresent && !reader.skipBits(8) {
+			return 0, false
+		}
+	}
+
+	orderingPresent, ok := reader.readBit()
+	if !ok {
+		return 0, false
+	}
+	firstLayer := 0
+	if orderingPresent == 0 {
+		firstLayer = int(maxSubLayersMinus1)
+	}
+	maxDPB := uint64(1)
+	for layer := firstLayer; layer <= int(maxSubLayersMinus1); layer++ {
+		bufferingMinus1, ok := reader.readUE()
+		if !ok {
+			return 0, false
+		}
+		if _, ok := reader.readUE(); !ok {
+			return 0, false
+		}
+		if _, ok := reader.readUE(); !ok {
+			return 0, false
+		}
+		if frames := bufferingMinus1 + 1; frames > maxDPB {
+			maxDPB = frames
+		}
+	}
+	return min(maxDPB, 16), true
+}
+
+// hvccRequiredDPB reads the VPS parameter-set arrays from hvcC. If the VPS
+// is absent or malformed, use a conservative eight-frame requirement.
+func hvccRequiredDPB(data []byte, hvcc mp4Box) uint64 {
+	const fallbackDPB uint64 = 8
+	p := hvcc.payload
+	if p+23 > hvcc.end {
+		return fallbackDPB
+	}
+	arrayCount := int(data[p+22])
+	at := p + 23
+	for array := 0; array < arrayCount; array++ {
+		if at+3 > hvcc.end {
+			return fallbackDPB
+		}
+		nalType := data[at] & 0x3f
+		nalCount := int(binary.BigEndian.Uint16(data[at+1 : at+3]))
+		at += 3
+		for n := 0; n < nalCount; n++ {
+			if at+2 > hvcc.end {
+				return fallbackDPB
+			}
+			length := int(binary.BigEndian.Uint16(data[at : at+2]))
+			at += 2
+			if at+length > hvcc.end {
+				return fallbackDPB
+			}
+			if nalType == 32 {
+				if required, ok := parseHEVCVPSMaxDPB(data[at : at+length]); ok {
+					return required
+				}
+			}
+			at += length
+		}
+	}
+	return fallbackDPB
+}
+
+// patchHEVCNALLevel rewrites one RBSP byte while skipping emulation-prevention
+// bytes in the encapsulating NAL unit.
+func patchHEVCNALLevel(nal []byte, target int, level byte) bool {
+	if len(nal) <= 2 {
+		return false
+	}
+	rbspByte := 0
+	zeroCount := 0
+	for i := 2; i < len(nal); i++ {
+		if zeroCount == 2 && nal[i] == 3 {
+			zeroCount = 0
+			continue
+		}
+		if rbspByte == target {
+			if nal[i] == level {
+				return false
+			}
+			nal[i] = level
+			return true
+		}
+		if nal[i] == 0 {
+			zeroCount++
+		} else {
+			zeroCount = 0
+		}
+		rbspByte++
+	}
+	return false
 }
 
 func patchHEVCParameterSets(data []byte, hvcc mp4Box, level byte) bool {
@@ -126,32 +368,14 @@ func patchHEVCParameterSets(data []byte, hvcc mp4Box, level byte) bool {
 			if at+length > hvcc.end {
 				return changed
 			}
-			if target >= 0 && length > 2 {
-				i, rbsp := at+2, 0
-				for i < at+length {
-					if rbsp == target {
-						if data[i] != level {
-							data[i] = level
-							changed = true
-						}
-						break
-					}
-					// Skip emulation-prevention byte 0x03 when counting RBSP bytes.
-					if i+2 < at+length && data[i] == 0 && data[i+1] == 0 && data[i+2] == 3 {
-						i += 3
-						rbsp += 2
-						continue
-					}
-					i++
-					rbsp++
-				}
+			if target >= 0 && patchHEVCNALLevel(data[at:at+length], target, level) {
+				changed = true
 			}
 			at += length
 		}
 	}
 	return changed
 }
-
 func patchHEVCLevel(moovData []byte) bool {
 	top, ok := findMP4Box(moovData, 0, len(moovData), "moov")
 	if !ok {
@@ -191,7 +415,8 @@ func patchHEVCLevel(moovData []byte) bool {
 			if !ok || hvcc.payload+23 > hvcc.end {
 				continue
 			}
-			target := hevcLevelIDFor(width, height)
+			requiredDPB := hvccRequiredDPB(moovData, hvcc)
+			target := hevcLevelIDFor(width, height, requiredDPB)
 			if moovData[hvcc.payload+12] <= target {
 				continue
 			}
