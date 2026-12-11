@@ -21,6 +21,7 @@ type Config struct {
 	APIOrigin          string `json:"apiOrigin"`
 	RegisterOrigin     string `json:"registerOrigin"`
 	DistributionOrigin string `json:"distributionOrigin"`
+	WebSuggestOrigin   string `json:"webSuggestOrigin"`
 	RetryAttempts      int    `json:"retryAttempts"`
 	// DeviceResets 是一次调用最多换几台新设备。缺省时用 SDK 的默认值，0 表示关闭。
 	DeviceResets *int         `json:"deviceResets"`
@@ -47,6 +48,7 @@ func (cfg Config) Apply(opts *sdk.Options) {
 	opts.APIOrigin = cfg.APIOrigin
 	opts.RegisterOrigin = cfg.RegisterOrigin
 	opts.DistributionOrigin = cfg.DistributionOrigin
+	opts.WebSuggestOrigin = cfg.WebSuggestOrigin
 	opts.RetryAttempts = cfg.RetryAttempts
 	opts.DeviceResets = cfg.DeviceResets
 	opts.Device = cfg.Device
@@ -82,7 +84,8 @@ var methods = map[string]method{
 		}
 		return c.Search(ctx, q, o)
 	},
-	"suggest": oneString(func(ctx context.Context, c *sdk.Client, s string) (any, error) { return c.Suggest(ctx, s) }),
+	"suggest":     oneString(func(ctx context.Context, c *sdk.Client, s string) (any, error) { return c.Suggest(ctx, s) }),
+	"suggestRich": oneString(func(ctx context.Context, c *sdk.Client, s string) (any, error) { return c.SuggestRich(ctx, s) }),
 	"hotSearch": func(ctx context.Context, c *sdk.Client, _ []json.RawMessage) (any, error) {
 		return c.HotSearch(ctx)
 	},
