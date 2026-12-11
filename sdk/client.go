@@ -29,6 +29,7 @@ const (
 	defaultActivationOrigin = "https://log5-applog-lf.fqnovel.com"
 	// defaultDistributionOrigin 承载 /reading/distribution/ 和 activity_api。
 	defaultDistributionOrigin = "https://" + protocol.DistributionHost
+	defaultWebSuggestOrigin   = "https://hongguoduanju.com"
 )
 
 // Client 执行匿名片库读取。只要注入的 transport 和 profile store 可以并发使用，
@@ -53,6 +54,11 @@ type Client struct {
 	miniReelRegisterOrigin string
 	activationOrigin       string
 	distOrigin             string
+	webSuggestOrigin       string
+	suggestRichMu          sync.Mutex
+	suggestRichCache       map[string]suggestRichCacheEntry
+	webSuggestFailures     int
+	webSuggestOpenUntil    time.Time
 	// device 是新档案注册时使用的设备（Options.Device）。
 	device model.Device
 	// retryAttempts 是单个请求最多执行的次数（1 表示不重试）。
@@ -104,6 +110,19 @@ func NewClient(opts Options) (*Client, error) {
 	if dist == "" {
 		dist = defaultDistributionOrigin
 	}
+	webSuggest := strings.TrimRight(opts.WebSuggestOrigin, "/")
+	if webSuggest == "" && opts.APIOrigin == "" && opts.RegisterOrigin == "" &&
+		opts.ActivationOrigin == "" && opts.DistributionOrigin == "" {
+		webSuggest = defaultWebSuggestOrigin
+	}
+	if webSuggest != "" {
+		u, err := url.Parse(webSuggest)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" ||
+			(u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" {
+			return nil, fmt.Errorf("%w: WebSuggestOrigin must be an http(s) origin without path or query", ErrInvalidOptions)
+		}
+		webSuggest = strings.TrimRight(u.String(), "/")
+	}
 	attempts := opts.RetryAttempts
 	if attempts <= 0 {
 		attempts = 1
@@ -124,9 +143,10 @@ func NewClient(opts Options) (*Client, error) {
 		transport = newRemoteSigner(transport, opts.SignerURL, opts.SignerToken)
 	}
 	return &Client{
-		device:        opts.Device.OrDefault(),
-		episodeTypes:  make(map[string]model.ContentType),
-		retryAttempts: attempts,
+		device:           opts.Device.OrDefault(),
+		episodeTypes:     make(map[string]model.ContentType),
+		suggestRichCache: make(map[string]suggestRichCacheEntry),
+		retryAttempts:    attempts,
 		deviceResets:  resets,
 		transport:     transport, profileStore: opts.ProfileStore,
 		miniReelRegisterOrigin: miniReg,
@@ -135,6 +155,7 @@ func NewClient(opts Options) (*Client, error) {
 		authProvider:           opts.AuthProvider,
 		logger:                 opts.Logger, clock: opts.Clock,
 		apiOrigin: api, registerOrigin: reg, activationOrigin: activation, distOrigin: dist,
+		webSuggestOrigin: webSuggest,
 	}, nil
 }
 
