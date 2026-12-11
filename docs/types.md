@@ -580,6 +580,15 @@ Stream 是媒体模型中的一个表示形式。Protected 标记官方客户端
 | `protected` | `protected` | bool |  |
 | `encryption` | `encryption` | string | Encryption 是受保护流的加密方案，例如 "cenc-aes-ctr"。 |
 
+### SuggestResult
+
+SuggestResult 是搜索框的融合联想结果：普通联想词和直达短剧卡片。
+
+| 字段 | 驼峰 | 类型 | 说明 |
+|---|---|---|---|
+| `items` | `items` | [Suggestion](#suggestion) 列表 |  |
+| `series` | `series` | [SeriesSummary](#seriessummary) 列表 |  |
+
 ### Suggestion
 
 Suggestion 是一条搜索建议。Text 是搜索框显示的文本；Keyword 是它提交的内容（直达行为内容 ID）。
@@ -628,6 +637,7 @@ DiscoverOptions 选择一个发现页。Channel 是书城频道名，空频道�
 |---|---|---|
 | `cursor` | string |  |
 | `channel` | string |  |
+| `filterIDs` | string 列表 | FilterIDs are previously shown series IDs to exclude from later feed pages. IDs are normalized to numeric, unique values and capped at 60. |
 
 ### SearchOptions
 

@@ -1495,6 +1495,26 @@ data class Stream(
     }
 }
 
+/** SuggestResult 是搜索框的融合联想结果：普通联想词和直达短剧卡片。 */
+data class SuggestResult(
+    val items: List<Suggestion> = emptyList(),
+    val series: List<SeriesSummary> = emptyList(),
+) {
+    /** 编码成与 Go SDK 相同的 JSON。 */
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("items", JSONArray(items.map { it.toJson() }))
+        put("series", JSONArray(series.map { it.toJson() }))
+    }
+
+    companion object {
+        /** 从 Go SDK 输出的 JSON 解码；缺省的字段取零值。 */
+        fun fromJson(o: JSONObject): SuggestResult = SuggestResult(
+            items = o.opt("items").asList { Suggestion.fromJson(it.asObject()) },
+            series = o.opt("series").asList { SeriesSummary.fromJson(it.asObject()) },
+        )
+    }
+}
+
 /**
  * Suggestion 是一条搜索建议。Text 是搜索框显示的文本；
  * Keyword 是它提交的内容（直达行为内容 ID）。
@@ -1522,25 +1542,7 @@ data class Suggestion(
     }
 }
 
-/** 融合后的搜索联想词与直达短剧卡片。 */
-data class SuggestResult(
-    val items: List<Suggestion> = emptyList(),
-    val series: List<SeriesSummary> = emptyList(),
-) {
-    fun toJson(): JSONObject = JSONObject().apply {
-        put("items", JSONArray(items.map { it.toJson() }))
-        put("series", JSONArray(series.map { it.toJson() }))
-    }
-
-    companion object {
-        fun fromJson(o: JSONObject): SuggestResult = SuggestResult(
-            items = o.opt("items").asList { Suggestion.fromJson(it.asObject()) },
-            series = o.opt("series").asList { SeriesSummary.fromJson(it.asObject()) },
-        )
-    }
-}
-
-/** Work 是某人出演的一部短剧. */
+/** Work 是某人出演的一部短剧。 */
 data class Work(
     val seriesId: String = "",
     val title: String = "",
@@ -1613,12 +1615,16 @@ data class WorkPage(
 data class DiscoverOptions(
     val cursor: String? = null,
     val channel: String? = null,
-    val filterIds: List<String>? = null,
+    /**
+     * FilterIDs are previously shown series IDs to exclude from later feed pages.
+     * IDs are normalized to numeric, unique values and capped at 60.
+     */
+    val filterIDs: List<String>? = null,
 ) {
     internal fun toJson(): JSONObject = JSONObject().apply {
         cursor?.let { put("cursor", it) }
         channel?.let { put("channel", it) }
-        filterIds?.let { put("filterIds", JSONArray(it)) }
+        filterIDs?.let { put("filterIDs", JSONArray(it)) }
     }
 }
 

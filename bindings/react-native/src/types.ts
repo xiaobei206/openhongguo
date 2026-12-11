@@ -813,6 +813,14 @@ export interface Stream {
 }
 
 /**
+ * SuggestResult 是搜索框的融合联想结果：普通联想词和直达短剧卡片。
+ */
+export interface SuggestResult {
+  items: Suggestion[];
+  series: SeriesSummary[];
+}
+
+/**
  * Suggestion 是一条搜索建议。Text 是搜索框显示的文本；
  * Keyword 是它提交的内容（直达行为内容 ID）。
  */
@@ -823,12 +831,6 @@ export interface Suggestion {
    * Kind 是服务端的行类型，原样透传。
    */
   kind?: number;
-}
-
-/** 融合后的搜索联想词与直达短剧卡片。 */
-export interface SuggestResult {
-  items: Suggestion[];
-  series: SeriesSummary[];
 }
 
 /**
@@ -868,7 +870,11 @@ export interface WorkPage {
 export interface DiscoverOptions {
   cursor?: string;
   channel?: string;
-  filterIds?: string[];
+  /**
+   * FilterIDs are previously shown series IDs to exclude from later feed pages.
+   * IDs are normalized to numeric, unique values and capped at 60.
+   */
+  filterIDs?: string[];
 }
 
 /**

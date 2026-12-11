@@ -48,7 +48,7 @@ for s in result.playback.streams { print(s.definition, s.url) }
 
 ```kotlin
 dependencies {
-    implementation("io.github.beilunyang:openhongguo:1.0.8")
+    implementation("io.github.beilunyang:openhongguo:1.0.9")
 }
 ```
 
@@ -60,13 +60,13 @@ kotlinx-coroutines 会随依赖一起引入。最低系统版本是 Android 5.0�
 
 1. 选择 File > Add Package Dependencies。
 2. 输入 `https://github.com/xiaobei206/openhongguo`。
-3. 选择版本规则 Up to Next Major Version，从 1.0.8 开始。
+3. 选择版本规则 Up to Next Major Version，从 1.0.9 开始。
 4. 把 `Openhongguo` 加入 App 的 target。
 
 也可以在 `Package.swift` 中加入依赖：
 
 ```swift
-.package(url: "https://github.com/xiaobei206/openhongguo.git", from: "1.0.8")
+.package(url: "https://github.com/xiaobei206/openhongguo.git", from: "1.0.9")
 ```
 
 Swift 包从 GitHub Release 下载 Go 编译出的 xcframework。最低系统版本是 iOS 13 和 macOS 11。
@@ -124,7 +124,8 @@ Swift 包从 GitHub Release 下载 Go 编译出的 xcframework。最低系统版
 | `discoverAll(options)` | 逐页遍历书城的一个频道，并去掉跨页重复的短剧 |
 | `search(query, options)` | 搜索短剧，可以按真人剧、漫剧等筛选 |
 | `searchAll(query, options)` | 逐页遍历搜索结果，并去掉跨页重复的短剧 |
-| `suggest(prefix)` | 返回某个前缀的搜索联想词 |
+| `suggest(prefix)` | 返回某个前缀的搜索联想词，保留原有只返回联想词的 API |
+| `suggestRich(prefix)` | merges native signed suggestions with public website short-drama cards. |
 | `hotSearch()` | 加载搜索页的“猜你想搜”和各个热搜榜 |
 | `searchCues()` | 加载搜索框里轮播的提示词 |
 | `newReleases(query)` | 加载上新日历的一页 |

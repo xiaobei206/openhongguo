@@ -46,7 +46,7 @@ SDK 用匿名设备发送所有请求，不需要登录。Go 以外的 SDK 都�
 | Go | [`github.com/beilunyang/openhongguo`](https://pkg.go.dev/github.com/beilunyang/openhongguo/sdk) | `go get github.com/beilunyang/openhongguo@latest` | 本文 |
 | Node.js | [`openhongguo`](https://www.npmjs.com/package/openhongguo) | `npm install openhongguo` | [bindings/node](bindings/node/README.md) |
 | Android（Kotlin） | 本仓库 Release 的 `openhongguo-android.aar` | `implementation(files("libs/openhongguo-android.aar"))` | [bindings/mobile](bindings/mobile/README.md) |
-| iOS / macOS（Swift） | Swift Package | `.package(url: "https://github.com/xiaobei206/openhongguo.git", from: "1.0.8")` | [bindings/mobile](bindings/mobile/README.md) |
+| iOS / macOS（Swift） | Swift Package | `.package(url: "https://github.com/xiaobei206/openhongguo.git", from: "1.0.9")` | [bindings/mobile](bindings/mobile/README.md) |
 | React Native | [`react-native-openhongguo`](https://www.npmjs.com/package/react-native-openhongguo) | `npx expo install react-native-openhongguo` | [bindings/react-native](bindings/react-native/README.md) |
 | Flutter | [`openhongguo`](https://pub.dev/packages/openhongguo) | `flutter pub add openhongguo` | [bindings/flutter](bindings/flutter/README.md) |
 
@@ -355,7 +355,8 @@ if errors.Is(err, sdk.ErrSignerUnavailable) {
 | `DiscoverPager` | `discoverAll(options)` | 逐页遍历书城的一个频道，并去掉跨页重复的短剧 |
 | `Search` | `search(query, options)` | 搜索短剧，可以按真人剧、漫剧等筛选 |
 | `SearchPager` | `searchAll(query, options)` | 逐页遍历搜索结果，并去掉跨页重复的短剧 |
-| `Suggest` | `suggest(prefix)` | 返回某个前缀的搜索联想词 |
+| `Suggest` | `suggest(prefix)` | 返回某个前缀的搜索联想词，保留原有只返回联想词的 API |
+| `SuggestRich` | `suggestRich(prefix)` | merges native signed suggestions with public website short-drama cards. |
 | `HotSearch` | `hotSearch()` | 加载搜索页的“猜你想搜”和各个热搜榜 |
 | `SearchCues` | `searchCues()` | 加载搜索框里轮播的提示词 |
 | `NewReleases` | `newReleases(query)` | 加载上新日历的一页 |

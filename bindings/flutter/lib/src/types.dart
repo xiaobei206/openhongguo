@@ -1762,6 +1762,29 @@ class VideoStream {
       };
 }
 
+/// SuggestResult 是搜索框的融合联想结果：普通联想词和直达短剧卡片。
+class SuggestResult {
+  final List<Suggestion> items;
+  final List<SeriesSummary> series;
+
+  const SuggestResult({
+    this.items = const [],
+    this.series = const [],
+  });
+
+  /// 从 Go SDK 输出的 JSON 解码；缺省的字段取零值。
+  factory SuggestResult.fromJson(Map<String, dynamic> j) => SuggestResult(
+        items: _asList(j['items'], (e) => Suggestion.fromJson(_asMap(e))),
+        series: _asList(j['series'], (e) => SeriesSummary.fromJson(_asMap(e))),
+      );
+
+  /// 编码成与 Go SDK 相同的 JSON。
+  Map<String, dynamic> toJson() => {
+        'items': items.map((e) => e.toJson()).toList(),
+        'series': series.map((e) => e.toJson()).toList(),
+      };
+}
+
 /// Suggestion 是一条搜索建议。Text 是搜索框显示的文本；
 /// Keyword 是它提交的内容（直达行为内容 ID）。
 class Suggestion {
@@ -1791,25 +1814,7 @@ class Suggestion {
       };
 }
 
-/// 融合后的搜索联想词与直达短剧卡片。
-class SuggestResult {
-  final List<Suggestion> items;
-  final List<SeriesSummary> series;
-
-  const SuggestResult({this.items = const [], this.series = const []});
-
-  factory SuggestResult.fromJson(Map<String, dynamic> j) => SuggestResult(
-        items: _asList(j['items'], (e) => Suggestion.fromJson(_asMap(e))),
-        series: _asList(j['series'], (e) => SeriesSummary.fromJson(_asMap(e))),
-      );
-
-  Map<String, dynamic> toJson() => {
-        'items': items.map((e) => e.toJson()).toList(),
-        'series': series.map((e) => e.toJson()).toList(),
-      };
-}
-
-/// Work 是某人出演的一部短剧.
+/// Work 是某人出演的一部短剧。
 class Work {
   final String seriesId;
   final String title;
@@ -1894,17 +1899,19 @@ class WorkPage {
 class DiscoverOptions {
   final String? cursor;
   final String? channel;
-  final List<String>? filterIds;
+  /// FilterIDs are previously shown series IDs to exclude from later feed pages.
+  /// IDs are normalized to numeric, unique values and capped at 60.
+  final List<String>? filterIDs;
 
-  const DiscoverOptions({this.cursor, this.channel, this.filterIds});
+  const DiscoverOptions({this.cursor, this.channel, this.filterIDs});
 
-  DiscoverOptions copyWith({String? cursor, String? channel, List<String>? filterIds}) =>
-      DiscoverOptions(cursor: cursor ?? this.cursor, channel: channel ?? this.channel, filterIds: filterIds ?? this.filterIds);
+  DiscoverOptions copyWith({String? cursor, String? channel, List<String>? filterIDs}) =>
+      DiscoverOptions(cursor: cursor ?? this.cursor, channel: channel ?? this.channel, filterIDs: filterIDs ?? this.filterIDs);
 
   Map<String, dynamic> toJson() => {
         if (cursor != null) 'cursor': cursor!,
         if (channel != null) 'channel': channel!,
-        if (filterIds != null) 'filterIds': filterIds,
+        if (filterIDs != null) 'filterIDs': filterIDs!,
       };
 }
 

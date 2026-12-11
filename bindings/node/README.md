@@ -51,7 +51,8 @@ npm install openhongguo
 | `discoverAll(options)` | 逐页遍历书城的一个频道，并去掉跨页重复的短剧 |
 | `search(query, options)` | 搜索短剧，可以按真人剧、漫剧等筛选 |
 | `searchAll(query, options)` | 逐页遍历搜索结果，并去掉跨页重复的短剧 |
-| `suggest(prefix)` | 返回某个前缀的搜索联想词 |
+| `suggest(prefix)` | 返回某个前缀的搜索联想词，保留原有只返回联想词的 API |
+| `suggestRich(prefix)` | merges native signed suggestions with public website short-drama cards. |
 | `hotSearch()` | 加载搜索页的“猜你想搜”和各个热搜榜 |
 | `searchCues()` | 加载搜索框里轮播的提示词 |
 | `newReleases(query)` | 加载上新日历的一页 |
