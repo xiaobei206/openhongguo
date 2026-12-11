@@ -15,6 +15,12 @@ public class OpenhongguoModule: Module {
 
     Events("log")
 
+    OnDestroy {
+      self.lock.lock()
+      self.clients.removeAll()
+      self.lock.unlock()
+    }
+
     // Application Support 下的目录不参与备份，设备档案不会迁移到别的设备。
     Function("defaultProfilePath") { () throws -> String in
       var dir = try FileManager.default.url(
@@ -38,7 +44,7 @@ public class OpenhongguoModule: Module {
       guard let client = CoreNewClient(profilePath, configJson, logger, &err) else {
         let msg = err?.localizedDescription ?? "unknown error"
         if msg.hasPrefix("{") { return "{\"error\":\(msg)}" }
-        let quoted = String(data: try JSONEncoder().encode(msg), encoding: .utf8) ?? "\"\""
+        let quoted = (try? JSONEncoder().encode(msg)).flatMap { String(data: $0, encoding: .utf8) } ?? "\"\""
         return "{\"error\":{\"code\":\"UNKNOWN\",\"message\":\(quoted)}}"
       }
       self.lock.lock()
