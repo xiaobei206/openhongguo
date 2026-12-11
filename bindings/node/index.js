@@ -11,7 +11,7 @@ import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { webcrypto } from 'node:crypto';
+import { randomBytes, webcrypto } from 'node:crypto';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -54,7 +54,11 @@ function loadRuntime() {
       throw new OpenhongguoError({ code: 'UNKNOWN', message: 'openhongguo: wasm did not start' });
     }
     return globalThis.__openhongguo;
-  })();
+  })().catch((err) => {
+    // Do not pin a rejected initialization promise for the lifetime of the process.
+    runtime = undefined;
+    throw err;
+  });
   return runtime;
 }
 
@@ -81,9 +85,14 @@ export function fileProfileStore(path = defaultProfilePath()) {
     },
     async save(json) {
       await mkdir(dirname(path), { recursive: true, mode: 0o700 });
-      const tmp = `${path}.${process.pid}.tmp`;
-      await writeFile(tmp, json, { mode: 0o600 });
-      await rename(tmp, path);
+      const tmp = `${path}.${process.pid}.${randomBytes(8).toString("hex")}.tmp`;
+      try {
+        await writeFile(tmp, json, { mode: 0o600, flag: 'wx' });
+        await rename(tmp, path);
+      } catch (e) {
+        await rm(tmp, { force: true }).catch(() => {});
+        throw e;
+      }
     },
     async reset() {
       await rm(path, { force: true });
@@ -211,6 +220,11 @@ export class Client {
     return out === undefined || out === 'null' ? undefined : JSON.parse(out);
   }
 
+  async #invokeList(name, ...args) {
+    const out = await this.#invoke(name, ...args);
+    return Array.isArray(out) ? out : [];
+  }
+
   discover(options = {}) {
     return this.#invoke('discover', options);
   }
@@ -218,7 +232,7 @@ export class Client {
     return this.#invoke('search', query, options);
   }
   suggest(prefix) {
-    return this.#invoke('suggest', prefix);
+    return this.#invokeList('suggest', prefix);
   }
   suggestRich(prefix) {
     return this.#invoke('suggestRich', prefix);
@@ -227,7 +241,7 @@ export class Client {
     return this.#invoke('hotSearch');
   }
   searchCues() {
-    return this.#invoke('searchCues');
+    return this.#invokeList('searchCues');
   }
   newReleases(query = {}) {
     return this.#invoke('newReleases', query);
@@ -236,7 +250,7 @@ export class Client {
     return this.#invoke('getSeries', seriesId);
   }
   getSeriesBatch(seriesIds) {
-    return this.#invoke('getSeriesBatch', seriesIds);
+    return this.#invokeList('getSeriesBatch', seriesIds);
   }
   listEpisodes(seriesId, options = {}) {
     return this.#invoke('listEpisodes', seriesId, options);
@@ -257,7 +271,7 @@ export class Client {
     return this.#invoke('shortRank', query);
   }
   shortFilterPanel(genre = '') {
-    return this.#invoke('shortFilterPanel', genre);
+    return this.#invokeList('shortFilterPanel', genre);
   }
   shortFilter(query = {}) {
     return this.#invoke('shortFilter', query);
@@ -269,7 +283,7 @@ export class Client {
     return this.#invoke('rankRows', cellId, offset);
   }
   rankGroups() {
-    return this.#invoke('rankGroups');
+    return this.#invokeList('rankGroups');
   }
   person(userId) {
     return this.#invoke('person', userId);
