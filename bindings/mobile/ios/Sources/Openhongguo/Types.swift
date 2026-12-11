@@ -1707,7 +1707,29 @@ public struct Suggestion: Codable, Hashable, Sendable {
     }
 }
 
-/// Work 是某人出演的一部短剧。
+/// 融合后的搜索联想词与直达短剧卡片。
+public struct SuggestResult: Codable, Hashable, Sendable {
+    public var items: [Suggestion]
+    public var series: [SeriesSummary]
+
+    public init(items: [Suggestion] = [], series: [SeriesSummary] = []) {
+        self.items = items
+        self.series = series
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case items
+        case series
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.items = try c.decodeIfPresent([Suggestion].self, forKey: .items) ?? []
+        self.series = try c.decodeIfPresent([SeriesSummary].self, forKey: .series) ?? []
+    }
+}
+
+/// Work 是某人出演的一部短剧.
 public struct Work: Codable, Hashable, Sendable {
     public var seriesId: String
     public var title: String
@@ -1790,10 +1812,12 @@ public struct WorkPage: Codable, Hashable, Sendable {
 public struct DiscoverOptions: Encodable, Hashable, Sendable {
     public var cursor: String?
     public var channel: String?
+    public var filterIds: [String]?
 
-    public init(cursor: String? = nil, channel: String? = nil) {
+    public init(cursor: String? = nil, channel: String? = nil, filterIds: [String]? = nil) {
         self.cursor = cursor
         self.channel = channel
+        self.filterIds = filterIds
     }
 }
 
