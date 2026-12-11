@@ -50,6 +50,9 @@ type Options struct {
 	// 读取（短剧筛选和活动榜单），APIOrigin 的默认主机不提供这些接口。
 	// 为空时使用 App 自己的 API 主机。
 	DistributionOrigin string
+	// WebSuggestOrigin 是官网公开搜索联想服务的 origin（例如 https://hongguoduanju.com）。
+	// 默认生产配置会自动启用；使用自定义 API origins 时默认关闭，避免测试/私有服务意外访问公网。
+	WebSuggestOrigin string
 	// Device 是新匿名档案注册时使用的手机，普通接口继续出示它。
 	// V5 播放接口也出示这台手机，只是版本号用 7.4.3.32（和 App 一致）。
 	// 零值字段取 model.DefaultDevice（Android 14 上的 Xiaomi 14，
