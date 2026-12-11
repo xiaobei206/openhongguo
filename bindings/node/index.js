@@ -165,6 +165,7 @@ export async function createClient(options = {}) {
     apiOrigin,
     registerOrigin,
     distributionOrigin,
+    webSuggestOrigin,
     retryAttempts = 3,
     deviceResets = 2,
     device,
@@ -180,6 +181,7 @@ export async function createClient(options = {}) {
       apiOrigin,
       registerOrigin,
       distributionOrigin,
+      webSuggestOrigin,
       retryAttempts,
       deviceResets,
       device,
@@ -217,6 +219,9 @@ export class Client {
   }
   suggest(prefix) {
     return this.#invoke('suggest', prefix);
+  }
+  suggestRich(prefix) {
+    return this.#invoke('suggestRich', prefix);
   }
   hotSearch() {
     return this.#invoke('hotSearch');
