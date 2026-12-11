@@ -124,6 +124,9 @@ class ClientOptions {
   /// 短剧筛选和活动榜接口的地址；默认与 App 一致。
   final String? distributionOrigin;
 
+  /// 官网公开搜索联想服务的 origin；一般使用默认值即可。
+  final String? webSuggestOrigin;
+
   /// 可重试的失败最多尝试几次，默认 3；0 或 1 表示不重试。
   final int retryAttempts;
 
@@ -148,6 +151,7 @@ class ClientOptions {
     this.apiOrigin,
     this.registerOrigin,
     this.distributionOrigin,
+    this.webSuggestOrigin,
     this.retryAttempts = 3,
     this.deviceResets = 2,
     this.device,
@@ -160,6 +164,7 @@ class ClientOptions {
         if (apiOrigin != null) 'apiOrigin': apiOrigin,
         if (registerOrigin != null) 'registerOrigin': registerOrigin,
         if (distributionOrigin != null) 'distributionOrigin': distributionOrigin,
+        if (webSuggestOrigin != null) 'webSuggestOrigin': webSuggestOrigin,
         'retryAttempts': retryAttempts,
         'deviceResets': deviceResets,
         if (device != null) 'device': device!.toJson(),
@@ -230,6 +235,10 @@ class OpenhongguoClient {
   /// 搜索联想词。
   Future<List<Suggestion>> suggest(String prefix) async =>
       _asList(await _call('suggest', [prefix]), (e) => Suggestion.fromJson(_asMap(e)));
+
+  /// 搜索联想词与直达短剧卡片的融合结果。
+  Future<SuggestResult> suggestRich(String prefix) async =>
+      SuggestResult.fromJson(_asMap(await _call('suggestRich', [prefix])));
 
   /// 搜索页的“猜你想搜”和热搜榜。
   Future<HotSearch> hotSearch() async => HotSearch.fromJson(_asMap(await _call('hotSearch')));
