@@ -114,6 +114,7 @@ func (c *Client) suggestApp(ctx context.Context, prefix string) (*appSuggestResp
 		if err != nil {
 			return nil, err
 		}
+		items = filterAppSuggestionCards(raw, items)
 		return &appSuggestResponse{Items: items, Series: parseAppSuggestSeries(raw)}, nil
 	})
 }
@@ -312,6 +313,45 @@ func validNumericSeriesID(id string) bool {
 		}
 	}
 	return true
+}
+
+// filterAppSuggestionCards removes rows that the signed App API marks as
+// direct series cards (show_type=2), while leaving ordinary text suggestions intact.
+func filterAppSuggestionCards(raw []byte, items []model.Suggestion) []model.Suggestion {
+	var env struct {
+		Data struct {
+			Rows []json.RawMessage `json:"query_result_v2"`
+		} `json:"data"`
+	}
+	if json.Unmarshal(raw, &env) != nil || len(env.Data.Rows) == 0 {
+		return items
+	}
+	cards := make(map[string]int)
+	for _, row := range env.Data.Rows {
+		if suggestInt(suggestField(row, "show_type")) != 2 {
+			continue
+		}
+		name := firstSuggestString(
+			suggestField(row, "name"),
+			suggestField(row, "book_name"),
+			suggestField(row, "title"),
+		)
+		if name != "" {
+			cards[name]++
+		}
+	}
+	if len(cards) == 0 {
+		return items
+	}
+	out := make([]model.Suggestion, 0, len(items))
+	for _, item := range items {
+		if cards[item.Text] > 0 {
+			cards[item.Text]--
+			continue
+		}
+		out = append(out, item)
+	}
+	return out
 }
 
 func parseAppSuggestSeries(raw []byte) []model.SeriesSummary {
