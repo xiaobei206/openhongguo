@@ -24,6 +24,9 @@ type Page[T any] struct {
 type DiscoverOptions struct {
 	Cursor  string
 	Channel string
+	// FilterIDs are previously shown series IDs to exclude from later feed pages.
+	// IDs are normalized to numeric, unique values and capped at 60.
+	FilterIDs []string
 }
 
 // SearchOptions 选择一个搜索页。Tab 取值为综合、剧集、视频、讨论、小说、
@@ -66,6 +69,7 @@ func (c *Client) Discover(ctx context.Context, opts DiscoverOptions) (*Page[mode
 			if err != nil {
 				return nil, err
 			}
+			next.FilterIDs = protocol.NormalizeFeedFilterIDs(append(opts.FilterIDs, next.FilterIDs...))
 			if next.TabType != strconvTab(channel.ResponseTab) {
 				return nil, fmt.Errorf("discover cursor is not verified")
 			}
@@ -90,6 +94,7 @@ func (c *Client) Discover(ctx context.Context, opts DiscoverOptions) (*Page[mode
 		}
 		if next, ok := protocol.DiscoverContinuationTab(raw, channel.ResponseTab); ok {
 			next.Offset = "0"
+			next.FilterIDs = protocol.NormalizeFeedFilterIDs(opts.FilterIDs)
 			more, err := c.cellChange(ctx, p, id, next)
 			if err != nil {
 				return nil, err
@@ -115,12 +120,16 @@ func (c *Client) cellChange(ctx context.Context, p *DeviceProfile, id protocol.S
 }
 
 func finishDiscover(items []model.SeriesSummary, next protocol.FeedContinuation, more *protocol.CatalogPage) (*Page[model.SeriesSummary], error) {
-	if len(items) == 0 {
-		return nil, ErrAnonymousLimited
-	}
 	page := &Page[model.SeriesSummary]{Items: items, HasMore: more.HasMore}
-	// 空的 change 页不会给出下一个偏移量。如有预加载行，仍然返回。
-	if !more.HasMore || more.NextOffset <= 0 || len(more.Items) == 0 {
+	// Put just-seen series first so the 60-ID window retains recent impressions.
+	newIDs := make([]string, 0, len(items))
+	for _, item := range items {
+		newIDs = append(newIDs, item.ID)
+	}
+	next.FilterIDs = protocol.NormalizeFeedFilterIDs(append(newIDs, next.FilterIDs...))
+	currentOffset, _ := strconv.Atoi(next.Offset)
+	// A completely filtered page can still advance the server cursor.
+	if !more.HasMore || more.NextOffset <= currentOffset || (len(more.Items) == 0 && len(next.FilterIDs) == 0) {
 		return page, nil
 	}
 	if more.SessionID != "" {
@@ -328,32 +337,13 @@ func (p *Pager) Next(ctx context.Context) (items []model.SeriesSummary, more boo
 // Seen 返回 pager 已返回的不同行数。
 func (p *Pager) Seen() int { return len(p.seen) }
 
-// Suggest 返回某个前缀的搜索联想词。
-//
-// 路径取自随 app 发布的 sug 页面：
-// GET /reading/bookapi/search/suggest/v:version/。响应结构按宽松方式解析，
-// 因为不同 app 版本的列表名不同。
+// Suggest 返回某个前缀的搜索联想词，保留原有只返回联想词的 API。
 func (c *Client) Suggest(ctx context.Context, prefix string) ([]model.Suggestion, error) {
-	return withFreshDevice(ctx, c, false, func(ctx context.Context) ([]model.Suggestion, error) {
-		prefix = strings.TrimSpace(prefix)
-		if prefix == "" {
-			return nil, fmt.Errorf("missing search prefix")
-		}
-		p, err := c.ensureSearchGuest(ctx)
-		if err != nil {
-			return nil, err
-		}
-		ticket := c.clock().UnixMilli()
-		rawQuery, headers, err := sign.SignV3GET(c.apiOrigin+protocol.PathSuggest, protocol.SignedSuggestPairs(c.identity(p), prefix), ticket, p.DeviceID, protocol.VersionName, nil)
-		if err != nil {
-			return nil, err
-		}
-		raw, _, err := c.doRaw(ctx, "GET", c.apiOrigin+protocol.PathSuggest+"?"+rawQuery, anonymousHeaders(c, p, ticket, headers), nil)
-		if err != nil {
-			return nil, err
-		}
-		return protocol.ParseSuggest(raw)
-	})
+	result, err := c.suggestApp(ctx, prefix)
+	if err != nil {
+		return nil, err
+	}
+	return result.Items, nil
 }
 
 // SearchCues 加载搜索框里轮播的提示词。
