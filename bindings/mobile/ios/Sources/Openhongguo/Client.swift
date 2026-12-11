@@ -98,6 +98,8 @@ public struct ClientOptions: Sendable {
     public var registerOrigin: String?
     /// 短剧筛选和活动榜接口的地址；默认与 App 一致。
     public var distributionOrigin: String?
+    /// 官网公开搜索联想服务的 origin；一般使用默认值即可。
+    public var webSuggestOrigin: String?
     /// 可重试的失败最多尝试几次，默认 3；0 或 1 表示不重试。
     public var retryAttempts: Int
     /// 设备被拒或播放返回空结果时，一次调用最多换几台新的匿名设备，默认 2；0 表示关闭。
@@ -114,12 +116,14 @@ public struct ClientOptions: Sendable {
 
     public init(
         apiOrigin: String? = nil, registerOrigin: String? = nil, distributionOrigin: String? = nil,
+        webSuggestOrigin: String? = nil,
         retryAttempts: Int = 3, deviceResets: Int = 2, device: Device? = nil,
         signerUrl: String? = nil, signerToken: String? = nil, logger: (@Sendable (String) -> Void)? = nil
     ) {
         self.apiOrigin = apiOrigin
         self.registerOrigin = registerOrigin
         self.distributionOrigin = distributionOrigin
+        self.webSuggestOrigin = webSuggestOrigin
         self.retryAttempts = retryAttempts
         self.deviceResets = deviceResets
         self.device = device
@@ -129,7 +133,7 @@ public struct ClientOptions: Sendable {
     }
 
     struct Config: Encodable {
-        var apiOrigin, registerOrigin, distributionOrigin: String?
+        var apiOrigin, registerOrigin, distributionOrigin, webSuggestOrigin: String?
         var retryAttempts: Int
         var deviceResets: Int
         var device: Device?
@@ -139,6 +143,7 @@ public struct ClientOptions: Sendable {
     func json() throws -> String {
         let cfg = Config(
             apiOrigin: apiOrigin, registerOrigin: registerOrigin, distributionOrigin: distributionOrigin,
+            webSuggestOrigin: webSuggestOrigin,
             retryAttempts: retryAttempts, deviceResets: deviceResets, device: device,
             signerUrl: signerUrl, signerToken: signerToken)
         return String(decoding: try JSONEncoder().encode(cfg), as: UTF8.self)
@@ -263,7 +268,12 @@ public final class OpenhongguoClient: Sendable {
         try await list("suggest", prefix)
     }
 
-    /// 搜索页的“猜你想搜”和热搜榜。
+    /// 搜索联想词与直达短剧卡片的融合结果。
+    public func suggestRich(_ prefix: String) async throws -> SuggestResult {
+        try await call("suggestRich", prefix)
+    }
+
+    /// 搜索页的“猜你想搜”和热搜榜.
     public func hotSearch() async throws -> HotSearch {
         try await call("hotSearch")
     }
