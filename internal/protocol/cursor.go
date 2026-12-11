@@ -19,6 +19,7 @@ func EncodeFeedCursor(next FeedContinuation) (string, error) {
 	raw, err := json.Marshal(feedCursor{
 		Cell: next.CellID, Session: next.SessionID, Template: next.ClientTemplate,
 		Show: next.ShowType, Tab: next.TabType, Offset: offset,
+		FilterIDs: NormalizeFeedFilterIDs(next.FilterIDs),
 	})
 	if err != nil {
 		return "", err
@@ -46,6 +47,7 @@ func DecodeFeedCursor(token string) (FeedContinuation, error) {
 	next := FeedContinuation{
 		CellID: cur.Cell, SessionID: cur.Session, ClientTemplate: cur.Template,
 		ShowType: cur.Show, TabType: cur.Tab, Offset: strconv.Itoa(cur.Offset),
+		FilterIDs: NormalizeFeedFilterIDs(cur.FilterIDs),
 	}
 	return next, nil
 }
@@ -56,7 +58,8 @@ type feedCursor struct {
 	Template string `json:"template,omitempty"`
 	Show     string `json:"show"`
 	Tab      string `json:"tab"`
-	Offset   int    `json:"offset"`
+	Offset    int      `json:"offset"`
+	FilterIDs []string `json:"f,omitempty"`
 }
 
 // ShortCursor continues a short-drama filter, ranking, or 上新 list: the next
