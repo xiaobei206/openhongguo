@@ -75,8 +75,8 @@ func TestSuggestRichMergesSourcesAndCachesResults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(first.Items) == 0 || first.Items[0].Text != "App Drama" {
-		t.Fatalf("native suggestions missing: %+v", first.Items)
+	if len(first.Items) == 0 || first.Items[0].Text != "玄幻" {
+		t.Fatalf("native word suggestions missing or direct card leaked into words: %+v", first.Items)
 	}
 	if len(first.Series) != 2 || first.Series[0].ID != "7100000000000101" || first.Series[1].ID != "7100000000000102" {
 		t.Fatalf("unexpected merged series: %+v", first.Series)
