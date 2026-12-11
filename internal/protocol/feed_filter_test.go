@@ -36,10 +36,10 @@ func TestSignedCellChangePairsIncludesRecentImpressions(t *testing.T) {
 		got[pair[0]] = pair[1]
 	}
 	for key, want := range map[string]string{
-		"client_req_type": "2",
-		"filter_ids": "101,202",
+		"client_req_type":  "2",
+		"filter_ids":       "101,202",
 		"force_filter_ids": "101,202",
-		"recent_impr_gid": "101",
+		"recent_impr_gid":  "101",
 	} {
 		if got[key] != want {
 			t.Errorf("%s = %q, want %q", key, got[key], want)
