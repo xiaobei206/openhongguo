@@ -103,6 +103,15 @@ func TestCall(t *testing.T) {
 	}
 }
 
+func TestSuggestRichDispatchRegistered(t *testing.T) {
+	for _, name := range dispatch.Methods() {
+		if name == "suggestRich" {
+			return
+		}
+	}
+	t.Fatal("suggestRich is missing from dispatch methods")
+}
+
 func TestCallErrors(t *testing.T) {
 	srv := httptest.NewServer(fixtures.Handler("../../../testdata/protocol"))
 	defer srv.Close()
@@ -165,7 +174,7 @@ func TestDeviceResetsPassesThrough(t *testing.T) {
 }
 
 func TestSignerPassesThrough(t *testing.T) {
-	cfg, err := dispatch.ParseConfig(`{"signerUrl":"https://signer.example.com","signerToken":"t"}`)
+	cfg, err := dispatch.ParseConfig(`{"signerUrl":"https://signer.example.com","signerToken":"t","webSuggestOrigin":"https://suggest.example.com"}`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,5 +182,8 @@ func TestSignerPassesThrough(t *testing.T) {
 	cfg.Apply(&opts)
 	if opts.SignerURL != "https://signer.example.com" || opts.SignerToken != "t" {
 		t.Errorf("SignerURL = %q, SignerToken = %q", opts.SignerURL, opts.SignerToken)
+	}
+	if opts.WebSuggestOrigin != "https://suggest.example.com" {
+		t.Errorf("WebSuggestOrigin = %q", opts.WebSuggestOrigin)
 	}
 }
