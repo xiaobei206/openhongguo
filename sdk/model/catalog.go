@@ -397,6 +397,12 @@ type Suggestion struct {
 	Kind int `json:"kind,omitempty"`
 }
 
+// SuggestResult 是搜索框的融合联想结果：普通联想词和直达短剧卡片。
+type SuggestResult struct {
+	Items  []Suggestion    `json:"items"`
+	Series []SeriesSummary `json:"series"`
+}
+
 // Recommend 是一部短剧的相关视频单元：包含各行、单元标题，
 // 以及客户端为后续请求保留的分页会话。
 type Recommend struct {

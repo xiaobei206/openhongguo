@@ -1522,7 +1522,25 @@ data class Suggestion(
     }
 }
 
-/** Work 是某人出演的一部短剧。 */
+/** 融合后的搜索联想词与直达短剧卡片。 */
+data class SuggestResult(
+    val items: List<Suggestion> = emptyList(),
+    val series: List<SeriesSummary> = emptyList(),
+) {
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("items", JSONArray(items.map { it.toJson() }))
+        put("series", JSONArray(series.map { it.toJson() }))
+    }
+
+    companion object {
+        fun fromJson(o: JSONObject): SuggestResult = SuggestResult(
+            items = o.opt("items").asList { Suggestion.fromJson(it.asObject()) },
+            series = o.opt("series").asList { SeriesSummary.fromJson(it.asObject()) },
+        )
+    }
+}
+
+/** Work 是某人出演的一部短剧. */
 data class Work(
     val seriesId: String = "",
     val title: String = "",
@@ -1595,10 +1613,12 @@ data class WorkPage(
 data class DiscoverOptions(
     val cursor: String? = null,
     val channel: String? = null,
+    val filterIds: List<String>? = null,
 ) {
     internal fun toJson(): JSONObject = JSONObject().apply {
         cursor?.let { put("cursor", it) }
         channel?.let { put("channel", it) }
+        filterIds?.let { put("filterIds", JSONArray(it)) }
     }
 }
 

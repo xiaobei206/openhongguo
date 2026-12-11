@@ -1,3 +1,9 @@
+## 1.0.9
+
+- Add `SuggestRich`, which merges native signed search suggestions with public website short-drama cards, de-duplicates results, and uses bounded timeout/circuit-breaker/cache behavior; the existing `Suggest` API remains compatible.
+- Align recommendation feed pagination with recent-impression filtering: optional `FilterIDs`, `filter_ids` / `force_filter_ids` / `recent_impr_gid`, refresh-versus-load-more request type, and cursor-persisted exclusion IDs.
+- Preserve backwards compatibility for old discovery cursors and retain the independently implemented HEVC DPB fix from 1.0.8.
+
 ## 1.0.8
 
 - Respect the HEVC VPS decoded-picture-buffer requirement when normalizing MP4 levels. Choose a level that satisfies both picture size/frame-rate limits and the stream's declared DPB capacity, avoiding an invalid downgrade of 1080p streams that require eight reference frames.

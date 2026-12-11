@@ -120,6 +120,8 @@ type FeedContinuation struct {
 	// Offset is the cell/change offset. The first unlimited page uses 0.
 	// A later page uses next_offset from the previous cell/change response.
 	Offset string
+	// FilterIDs are recently shown numeric series IDs sent to reduce repeated recommendations.
+	FilterIDs []string
 }
 
 // SignedCellChangePairs is the ordered GET for /reading/bookapi/bookmall/cell/change/v.
@@ -130,6 +132,11 @@ func SignedCellChangePairs(id SearchIdentity, next FeedContinuation) [][2]string
 	if offset == "" {
 		offset = "0"
 	}
+	clientReqType := "2"
+	parsedOffset, _ := strconv.Atoi(strings.TrimSpace(offset))
+	if parsedOffset <= 0 && strings.TrimSpace(next.SessionID) == "" {
+		clientReqType = "1"
+	}
 	pairs := append(DeviceQueryPairs(id),
 		[2]string{"cell_id", next.CellID},
 		[2]string{"offset", offset},
@@ -137,13 +144,44 @@ func SignedCellChangePairs(id SearchIdentity, next FeedContinuation) [][2]string
 		[2]string{"change_type", "0"},
 		[2]string{"tab_type", next.TabType},
 		[2]string{"show_type", next.ShowType},
-		[2]string{"client_req_type", "2"},
+		[2]string{"client_req_type", clientReqType},
 		[2]string{"session_id", next.SessionID},
 	)
 	if next.ClientTemplate != "" {
 		pairs = append(pairs, [2]string{"client_template", next.ClientTemplate})
 	}
+	filterIDs := NormalizeFeedFilterIDs(next.FilterIDs)
+	if len(filterIDs) > 0 {
+		joined := strings.Join(filterIDs, ",")
+		pairs = append(pairs,
+			[2]string{"filter_ids", joined},
+			[2]string{"force_filter_ids", joined},
+			[2]string{"recent_impr_gid", filterIDs[0]},
+		)
+	}
 	return pairs
+}
+
+// NormalizeFeedFilterIDs removes invalid IDs, preserves order, de-duplicates,
+// and caps the recommendation exclusion list at 60 entries.
+func NormalizeFeedFilterIDs(ids []string) []string {
+	seen := make(map[string]struct{}, min(len(ids), 60))
+	out := make([]string, 0, min(len(ids), 60))
+	for _, id := range ids {
+		id = strings.TrimSpace(id)
+		if !digits(id) {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		out = append(out, id)
+		if len(out) == 60 {
+			break
+		}
+	}
+	return out
 }
 
 // SearchIdentity is the local anonymous installation used to build a signed search query.

@@ -1791,7 +1791,25 @@ class Suggestion {
       };
 }
 
-/// Work 是某人出演的一部短剧。
+/// 融合后的搜索联想词与直达短剧卡片。
+class SuggestResult {
+  final List<Suggestion> items;
+  final List<SeriesSummary> series;
+
+  const SuggestResult({this.items = const [], this.series = const []});
+
+  factory SuggestResult.fromJson(Map<String, dynamic> j) => SuggestResult(
+        items: _asList(j['items'], (e) => Suggestion.fromJson(_asMap(e))),
+        series: _asList(j['series'], (e) => SeriesSummary.fromJson(_asMap(e))),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'items': items.map((e) => e.toJson()).toList(),
+        'series': series.map((e) => e.toJson()).toList(),
+      };
+}
+
+/// Work 是某人出演的一部短剧.
 class Work {
   final String seriesId;
   final String title;
@@ -1876,15 +1894,17 @@ class WorkPage {
 class DiscoverOptions {
   final String? cursor;
   final String? channel;
+  final List<String>? filterIds;
 
-  const DiscoverOptions({this.cursor, this.channel});
+  const DiscoverOptions({this.cursor, this.channel, this.filterIds});
 
-  DiscoverOptions copyWith({String? cursor, String? channel}) =>
-      DiscoverOptions(cursor: cursor ?? this.cursor, channel: channel ?? this.channel);
+  DiscoverOptions copyWith({String? cursor, String? channel, List<String>? filterIds}) =>
+      DiscoverOptions(cursor: cursor ?? this.cursor, channel: channel ?? this.channel, filterIds: filterIds ?? this.filterIds);
 
   Map<String, dynamic> toJson() => {
         if (cursor != null) 'cursor': cursor!,
         if (channel != null) 'channel': channel!,
+        if (filterIds != null) 'filterIds': filterIds,
       };
 }
 

@@ -43,6 +43,8 @@ data class ClientOptions(
     val registerOrigin: String? = null,
     /** 短剧筛选和活动榜接口的地址；默认与 App 一致。 */
     val distributionOrigin: String? = null,
+    /** 官网公开搜索联想服务的 origin；一般使用默认值即可。 */
+    val webSuggestOrigin: String? = null,
     /** 可重试的失败最多尝试几次，默认 3；0 或 1 表示不重试。 */
     val retryAttempts: Int = 3,
     /** 设备被拒或播放返回空结果时，一次调用最多换几台新的匿名设备，默认 2；0 表示关闭。 */
@@ -63,6 +65,7 @@ data class ClientOptions(
         put("apiOrigin", apiOrigin)
         put("registerOrigin", registerOrigin)
         put("distributionOrigin", distributionOrigin)
+        put("webSuggestOrigin", webSuggestOrigin)
         put("retryAttempts", retryAttempts)
         put("deviceResets", deviceResets)
         put("device", device?.toJson())
@@ -127,6 +130,10 @@ class OpenhongguoClient internal constructor(private val engine: Engine) {
     /** 搜索联想词。 */
     suspend fun suggest(prefix: String): List<Suggestion> =
         call("suggest", prefix).asList { Suggestion.fromJson(it.asObject()) }
+
+    /** 搜索联想词与直达短剧卡片的融合结果。 */
+    suspend fun suggestRich(prefix: String): SuggestResult =
+        SuggestResult.fromJson(call("suggestRich", prefix).asObject())
 
     /** 搜索页的“猜你想搜”和热搜榜。 */
     suspend fun hotSearch(): HotSearch = HotSearch.fromJson(call("hotSearch").asObject())

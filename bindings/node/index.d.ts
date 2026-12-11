@@ -28,6 +28,7 @@ import type {
   ShortRanking,
   ShortRankQuery,
   Suggestion,
+  SuggestResult,
   WorkPage,
 } from './types.js';
 
@@ -124,6 +125,8 @@ export interface ClientOptions {
   registerOrigin?: string;
   /** 短剧筛选和活动榜接口的地址；默认与 App 一致。 */
   distributionOrigin?: string;
+  /** 官网公开搜索联想服务的 origin；一般使用默认值即可。 */
+  webSuggestOrigin?: string;
   /** 可重试的失败最多尝试几次，默认 3；0 或 1 表示不重试。 */
   retryAttempts?: number;
   /** 设备被拒或播放返回空结果时，一次调用最多换几台新的匿名设备，默认 2；0 表示关闭。 */
@@ -157,6 +160,8 @@ export declare class Client {
   search(query: string, options?: SearchOptions): Promise<Page<SeriesSummary>>;
   /** 搜索联想词。 */
   suggest(prefix: string): Promise<Suggestion[]>;
+  /** 搜索联想词与直达短剧卡片的融合结果。 */
+  suggestRich(prefix: string): Promise<SuggestResult>;
   /** 搜索页的“猜你想搜”和热搜榜。 */
   hotSearch(): Promise<HotSearch>;
   /** 搜索框里滚动的提示词。 */

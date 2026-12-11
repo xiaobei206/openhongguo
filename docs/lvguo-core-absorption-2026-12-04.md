@@ -622,3 +622,19 @@ Actions 仍没有当前代码提交的执行记录，最近的全平台成功 SH
 - 精确测试 SHA 的 CI run：[#47843019235](https://github.com/xiaobei206/openhongguo/actions/runs/47843019235)。记录本节时该 run 仍为 pending；较早实现提交的 run 因后续测试提交触发同组 CI 而未形成最终验收证据。
 - release note 已预备在 `bindings/flutter/CHANGELOG.md` 的 `1.0.8` 小节；正式发布开关 `.release-version` 仍为 `1.0.7`。在精确 SHA CI 成功并确认全平台 prepare-release 构建前，不得把 `v1.0.8` 描述为已发布。
 - 本轮不改变公开 SDK API、绑定 ABI、签名方案或播放路由；代码 CI、全平台打包、真实上游媒体验收及实际设备播放验收须分别记录，不能互相替代。
+
+
+## 2026-12-11 — lvguo-core 1.2.4 增量审计与 openhongguo 1.0.9 吸收
+
+### 上游能力与适配边界
+
+- 上游公开 Release `core-v1.2.4`（2026-12-09）增加 App 签名联想与官网公开联想并发融合；官网请求采用 1.5 秒超时、连续失败熔断，结果包含去重后的联想词和短剧卡片。
+- Core 1.2.1 的推荐分页协议包括 `client_req_type`、`filter_ids`、`force_filter_ids` 与 `recent_impr_gid`。本项目书城翻页也使用 `/reading/bookapi/bookmall/cell/change/v1/`，因此选择性增加兼容字段、最近曝光过滤和游标持久化，而不是整套合并上游 RPC 或 UI。
+- 1.0.8 已独立实现 HEVC VPS DPB 等级修复，本轮不重复移植。PC/Web GPU、电视端 UI、DNS/CDN 调度和 CENC 流式分片处理没有作为本轮 SDK 改动，因为它们对应不同的宿主或媒体数据路径。
+- 绿果仓库标注 GPL-3.0，本项目发布线为 Apache-2.0。本轮独立依据公开协议行为及响应形状实现，没有复制上游 Rust 实现。自定义 API origins 的测试/集成默认关闭官网联想源；需要时可以显式设置 `WebSuggestOrigin`。
+
+### 1.0.9 变更记录
+
+- 增加兼容原 `Suggest` 的 `SuggestRich`，融合 App 联想和官网直达短剧卡片；官网请求不发送 SDK 账号凭据，并有 1.5 秒超时、连续失败 3 次后熔断 60 秒、非空结果缓存 120 秒与最多 64 个缓存项。
+- 推荐分页支持最近曝光 ID 去重，过滤 ID 数字校验、去重与最多 60 项限制；游标包含过滤 ID，旧 `d1.` 游标因新增字段为可选而继续可读。
+- 全平台生成类型、Go 单元测试、Node/React Native/Flutter 测试、移动核心及 Release 构建分别按实际工作流结果验收；源码 CI 不替代真实线上服务行为验收。
