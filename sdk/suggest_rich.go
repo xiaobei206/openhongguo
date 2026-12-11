@@ -66,7 +66,10 @@ func (c *Client) SuggestRich(ctx context.Context, prefix string) (*model.Suggest
 	webSeries, webErr := c.fetchWebSuggest(ctx, query)
 	app := <-appCh
 
-	result := model.SuggestResult{}
+	result := model.SuggestResult{
+		Items:  make([]model.Suggestion, 0),
+		Series: make([]model.SeriesSummary, 0),
+	}
 	if app.value != nil {
 		result.Items = uniqueSuggestionItems(app.value.Items, 10)
 		result.Series = mergeSuggestionSeries(app.value.Series, webSeries)
@@ -241,8 +244,8 @@ func (c *Client) putSuggestRichCache(key string, value model.SuggestResult) {
 
 func cloneSuggestResult(in model.SuggestResult) model.SuggestResult {
 	return model.SuggestResult{
-		Items:  append([]model.Suggestion(nil), in.Items...),
-		Series: append([]model.SeriesSummary(nil), in.Series...),
+		Items:  append(make([]model.Suggestion, 0, len(in.Items)), in.Items...),
+		Series: append(make([]model.SeriesSummary, 0, len(in.Series)), in.Series...),
 	}
 }
 
@@ -274,7 +277,8 @@ func mergeSuggestionSeries(groups ...[]model.SeriesSummary) []model.SeriesSummar
 		for _, candidate := range group {
 			candidate.ID = strings.TrimSpace(candidate.ID)
 			candidate.Title = strings.TrimSpace(candidate.Title)
-			if !validNumericSeriesID(candidate.ID) || candidate.Title == "" {
+			if !validNumericSeriesID(candidate.ID) || candidate.Title == "" ||
+				(candidate.CoverURL == "" && candidate.EpisodeCount <= 0) {
 				continue
 			}
 			if index, ok := positions[candidate.ID]; ok {
