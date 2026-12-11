@@ -825,6 +825,12 @@ export interface Suggestion {
   kind?: number;
 }
 
+/** 融合后的搜索联想词与直达短剧卡片。 */
+export interface SuggestResult {
+  items: Suggestion[];
+  series: SeriesSummary[];
+}
+
 /**
  * Work 是某人出演的一部短剧。
  */
@@ -862,6 +868,7 @@ export interface WorkPage {
 export interface DiscoverOptions {
   cursor?: string;
   channel?: string;
+  filterIds?: string[];
 }
 
 /**
