@@ -53,11 +53,11 @@ func DecodeFeedCursor(token string) (FeedContinuation, error) {
 }
 
 type feedCursor struct {
-	Cell     string `json:"cell"`
-	Session  string `json:"session"`
-	Template string `json:"template,omitempty"`
-	Show     string `json:"show"`
-	Tab      string `json:"tab"`
+	Cell      string   `json:"cell"`
+	Session   string   `json:"session"`
+	Template  string   `json:"template,omitempty"`
+	Show      string   `json:"show"`
+	Tab       string   `json:"tab"`
 	Offset    int      `json:"offset"`
 	FilterIDs []string `json:"f,omitempty"`
 }
