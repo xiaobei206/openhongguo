@@ -44,6 +44,19 @@ func TestEnumPrefix(t *testing.T) {
 	}
 }
 
+func TestFieldKeyQueryInitialisms(t *testing.T) {
+	for name, want := range map[string]string{
+		"FilterIDs": "filterIds",
+		"UserID":    "userId",
+		"CoverURL":  "coverURL",
+	} {
+		got, optional, skip := fieldKey(name, nil, true)
+		if got != want || !optional || skip {
+			t.Errorf("fieldKey(%q) = (%q, %t, %t), want (%q, true, false)", name, got, optional, skip, want)
+		}
+	}
+}
+
 func TestLoad(t *testing.T) {
 	s, err := Load("../../..")
 	if err != nil {
