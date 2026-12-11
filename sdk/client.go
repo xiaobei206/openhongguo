@@ -112,7 +112,7 @@ func NewClient(opts Options) (*Client, error) {
 	}
 	webSuggest := strings.TrimRight(opts.WebSuggestOrigin, "/")
 	if webSuggest == "" && opts.APIOrigin == "" && opts.RegisterOrigin == "" &&
-		opts.ActivationOrigin == "" && opts.DistributionOrigin == "" {
+		opts.MiniReelRegisterOrigin == "" && opts.ActivationOrigin == "" && opts.DistributionOrigin == "" {
 		webSuggest = defaultWebSuggestOrigin
 	}
 	if webSuggest != "" {
