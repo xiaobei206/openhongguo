@@ -20,7 +20,7 @@
 //
 // # 客户端能读取什么
 //
-//   - 片库：[Client.Discover]、[Client.Search]、[Client.Suggest]、
+//   - 片库：[Client.Discover]、[Client.Search]、[Client.Suggest]、[Client.SuggestRich]、
 //     [Client.HotSearch]、[Client.SearchCues] 和 [Client.NewReleases]。
 //   - 短剧与分集：[Client.GetSeries]、[Client.GetSeriesBatch]、
 //     [Client.ListEpisodes]、[Client.Seasons] 和 [Client.SeriesRecommend]。
