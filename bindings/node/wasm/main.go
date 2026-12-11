@@ -25,6 +25,12 @@ func main() {
 	select {}
 }
 
+// isJSObject distinguishes a JavaScript object from null (whose syscall/js
+// Type is also TypeObject). Accessing properties on null panics in WASM.
+func isJSObject(v js.Value) bool {
+	return v.Type() == js.TypeObject && !v.IsNull()
+}
+
 // newClient(config) 创建客户端。config 包含：
 //
 //   - transport(request) => Promise<response>：发送一个请求；
@@ -35,7 +41,7 @@ func main() {
 //
 // 成功时返回 { call }，失败时返回 { error }。
 func newClient(_ js.Value, args []js.Value) any {
-	if len(args) < 1 {
+	if len(args) < 1 || !isJSObject(args[0]) {
 		return map[string]any{"error": dispatch.Error(fmt.Errorf("%w: missing config", sdk.ErrInvalidOptions))}
 	}
 	cfg := args[0]
@@ -100,7 +106,7 @@ func rejected(err error) js.Value {
 
 // await 等待一个 JS Promise 完成。
 func await(p js.Value) (js.Value, error) {
-	if p.Type() != js.TypeObject || p.Get("then").Type() != js.TypeFunction {
+	if !isJSObject(p) || p.Get("then").Type() != js.TypeFunction {
 		return p, nil // 回调直接返回了值，而不是 Promise
 	}
 	type result struct {
@@ -131,7 +137,7 @@ func arg0(args []js.Value) js.Value {
 }
 
 func jsError(v js.Value) error {
-	if v.Type() == js.TypeObject && v.Get("message").Type() == js.TypeString {
+	if isJSObject(v) && v.Get("message").Type() == js.TypeString {
 		return errors.New(v.Get("message").String())
 	}
 	return errors.New(v.String())
@@ -161,7 +167,7 @@ func (t jsTransport) Do(_ context.Context, req *sdk.Request) (*sdk.Response, err
 		Headers:    stringMap(v.Get("headers")),
 		Cookies:    stringMap(v.Get("cookies")),
 	}
-	if b := v.Get("body"); b.Type() == js.TypeObject {
+	if b := v.Get("body"); isJSObject(b) {
 		resp.Body = make([]byte, b.Get("length").Int())
 		js.CopyBytesToGo(resp.Body, b)
 	}
@@ -170,7 +176,7 @@ func (t jsTransport) Do(_ context.Context, req *sdk.Request) (*sdk.Response, err
 
 func stringMap(v js.Value) map[string]string {
 	out := map[string]string{}
-	if v.Type() != js.TypeObject {
+	if !isJSObject(v) {
 		return out
 	}
 	keys := js.Global().Get("Object").Call("keys", v)
@@ -185,6 +191,9 @@ func stringMap(v js.Value) map[string]string {
 type jsProfileStore struct{ v js.Value }
 
 func (s jsProfileStore) call(name string, args ...any) (js.Value, error) {
+	if !isJSObject(s.v) {
+		return js.Undefined(), fmt.Errorf("%w: profile store is not an object", sdk.ErrInvalidOptions)
+	}
 	fn := s.v.Get(name)
 	if fn.Type() != js.TypeFunction {
 		return js.Undefined(), fmt.Errorf("%w: profile.%s is not a function", sdk.ErrInvalidOptions, name)
