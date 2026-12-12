@@ -97,15 +97,20 @@ jobs:
           test -f "$deps/node_modules/react-native/package.json"
       - name: Compile the React Native iOS Expo module
         run: |
-          expo_podspec="$(find "$RUNNER_TEMP/openhongguo-ios-deps/node_modules/expo-modules-core" -name ExpoModulesCore.podspec -print -quit)"
-          if [ -z "$expo_podspec" ]; then
-            find bindings/react-native/node_modules/expo-modules-core -maxdepth 3 -type f | head -80
-            echo "::error::ExpoModulesCore.podspec not found in the installed package"
+          deps="$RUNNER_TEMP/openhongguo-ios-deps/node_modules"
+          expo_podspec="$(find "$deps/expo-modules-core" -name ExpoModulesCore.podspec -print -quit)"
+          react_inspector="$(find "$deps/react-native" -name 'React-jsinspector.podspec' -print -quit)"
+          if [ -z "$expo_podspec" ] || [ -z "$react_inspector" ]; then
+            find "$deps/expo-modules-core" "$deps/react-native" -name '*.podspec' -print | sort
+            echo "::error::Expo or React Native local podspecs are incomplete"
             exit 1
           fi
           echo "Using Expo podspec: $expo_podspec"
+          echo "Using local React inspector podspec: $react_inspector"
+          # RN pods (including React-jsinspector) are local podspecs in the npm
+          # package, not necessarily present in the public CocoaPods spec CDN.
           pod lib lint bindings/react-native/ios/OpenhongguoReactNative.podspec \
-            --include-podspecs="$expo_podspec" \
+            --include-podspecs="$deps/{expo-modules-core,react-native}/**/*.podspec" \
             --platforms=ios --allow-warnings --no-clean --verbose
 
   android-bindings:
