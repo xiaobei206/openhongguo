@@ -167,28 +167,34 @@ func TestOverlayMiniReelProfileDoesNotReuseCatalogCookies(t *testing.T) {
 	}
 }
 
-type contextErrorTransport struct{}
+type fixedErrorTransport struct{ err error }
 
-func (contextErrorTransport) Do(ctx context.Context, _ *Request) (*Response, error) {
-	return nil, ctx.Err()
+func (t fixedErrorTransport) Do(context.Context, *Request) (*Response, error) {
+	return nil, t.err
 }
 
-func TestContextCancellationIsNotRewrittenAsTransportOrSignerFailure(t *testing.T) {
-	store := &heartbeatRaceStore{}
-	c, err := NewClient(Options{Transport: contextErrorTransport{}, ProfileStore: store})
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	_, _, err = c.doOnce(ctx, "GET", "https://api.invalid/test", nil, nil, 0)
-	if !errors.Is(err, context.Canceled) || errors.Is(err, ErrTransport) {
-		t.Fatalf("doOnce cancellation = %v", err)
-	}
-	remote := newRemoteSigner(contextErrorTransport{}, "https://signer.invalid", "")
-	_, err = remote.Do(ctx, &Request{Method: "GET", URL: "https://api.invalid/test", Headers: map[string]string{"x-medusa": "needs-signing"}})
-	if !errors.Is(err, context.Canceled) || errors.Is(err, ErrSignerUnavailable) {
-		t.Fatalf("remote signer cancellation = %v", err)
+func TestContextCancellationAndDeadlineAreNotRewritten(t *testing.T) {
+	for _, terminalErr := range []error{context.Canceled, context.DeadlineExceeded} {
+		t.Run(terminalErr.Error(), func(t *testing.T) {
+			store := &heartbeatRaceStore{}
+			c, err := NewClient(Options{Transport: fixedErrorTransport{err: terminalErr}, ProfileStore: store})
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, _, err = c.doOnce(context.Background(), "GET", "https://api.invalid/test", nil, nil, 0)
+			if !errors.Is(err, terminalErr) || errors.Is(err, ErrTransport) {
+				t.Fatalf("doOnce error = %v, want unwrapped %v", err, terminalErr)
+			}
+
+			remote := newRemoteSigner(fixedErrorTransport{err: terminalErr}, "https://signer.invalid", "")
+			_, err = remote.Do(context.Background(), &Request{
+				Method: "GET", URL: "https://api.invalid/test",
+				Headers: map[string]string{"x-medusa": "needs-signing"},
+			})
+			if !errors.Is(err, terminalErr) || errors.Is(err, ErrSignerUnavailable) {
+				t.Fatalf("remote signer error = %v, want unwrapped %v", err, terminalErr)
+			}
+		})
 	}
 }
 
