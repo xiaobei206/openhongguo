@@ -189,6 +189,7 @@ func TestEpisodeEnvelopeUnwrapsV5Playback(t *testing.T) {
 	for name, body := range map[string]string{
 		"flat":    `{"code":0,"data":{"` + id + `":` + entry + `}}`,
 		"grouped": `{"code":0,"data":{"1004":{"` + id + `":` + entry + `}}}`,
+		"dynamic": `{"code":0,"data":{"1":{"` + id + `":` + entry + `}}}`,
 		"legacy":  legacy,
 	} {
 		got, err := Shape(episodeEnvelope([]byte(body), id))
