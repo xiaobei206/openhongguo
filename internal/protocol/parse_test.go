@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/beilunyang/openhongguo/sdk/model"
 )
@@ -19,6 +20,17 @@ func fixture(t *testing.T, name string) []byte {
 		t.Fatal(err)
 	}
 	return b
+}
+
+func TestOneLineTextTruncatesAtUTF8RuneBoundary(t *testing.T) {
+	input := strings.Repeat("a", 2) + strings.Repeat("中", 130)
+	got := oneLineText(input)
+	if !utf8.ValidString(got) {
+		t.Fatalf("oneLineText returned invalid UTF-8: %q", got)
+	}
+	if count := utf8.RuneCountInString(got); count != 120 {
+		t.Fatalf("oneLineText rune count = %d, want 120", count)
+	}
 }
 
 func TestParseDiscoverSurfacesIDsAndTitles(t *testing.T) {
