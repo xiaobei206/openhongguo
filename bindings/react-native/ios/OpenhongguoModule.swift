@@ -47,6 +47,10 @@ public class OpenhongguoModule: Module {
     // 返回 {"id": n} 或 {"error": {...}} 形式的 JSON，错误码不会丢。
     Function("createClient") { (profilePath: String, configJson: String, log: Bool) -> String in
       self.lock.lock()
+      guard !self.destroyed else {
+        self.lock.unlock()
+        return "{\"error\":{\"code\":\"INVALID_OPTIONS\",\"message\":\"openhongguo: module was destroyed\"}}"
+      }
       self.nextId += 1
       let id = self.nextId
       self.lock.unlock()
@@ -59,8 +63,14 @@ public class OpenhongguoModule: Module {
         return "{\"error\":{\"code\":\"UNKNOWN\",\"message\":\(quoted)}}"
       }
       self.lock.lock()
-      self.clients[id] = client
+      let shouldStore = !self.destroyed
+      if shouldStore {
+        self.clients[id] = client
+      }
       self.lock.unlock()
+      guard shouldStore else {
+        return "{\"error\":{\"code\":\"INVALID_OPTIONS\",\"message\":\"openhongguo: module was destroyed\"}}"
+      }
       return "{\"id\":\(id)}"
     }
 
