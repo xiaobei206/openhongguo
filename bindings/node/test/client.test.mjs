@@ -48,6 +48,13 @@ after(() => server.close());
 const client = (profile, extra = {}) =>
   createClient({ profile, apiOrigin: origin, registerOrigin: origin, distributionOrigin: origin, retryAttempts: 1, ...extra });
 
+test('WASM rejects null config without panicking', async () => {
+  await client(memoryProfileStore());
+  assert.equal(typeof globalThis.__openhongguo?.newClient, 'function');
+  const result = globalThis.__openhongguo.newClient(null);
+  assert.equal(result.error.code, 'INVALID_OPTIONS');
+});
+
 test('搜索、剧集详情和分集', async () => {
   const profile = memoryProfileStore();
   const c = await client(profile);
