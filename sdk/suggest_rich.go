@@ -60,7 +60,7 @@ func (c *Client) SuggestRich(ctx context.Context, prefix string) (*model.Suggest
 	}
 	appCh := make(chan appOutcome, 1)
 	go func() {
-		value, err := c.suggestApp(appCtx, query)
+		value, err := c.suggestApp(appCtx, query, true)
 		appCh <- appOutcome{value: value, err: err}
 	}()
 	webSeries, webErr := c.fetchWebSuggest(ctx, query)
@@ -79,8 +79,13 @@ func (c *Client) SuggestRich(ctx context.Context, prefix string) (*model.Suggest
 	if app.err != nil && len(webSeries) == 0 {
 		return nil, app.err
 	}
-	if len(result.Items) == 0 && len(result.Series) == 0 && app.err != nil && webErr != nil {
-		return nil, app.err
+	if len(result.Items) == 0 && len(result.Series) == 0 {
+		if app.err != nil {
+			return nil, app.err
+		}
+		if webErr != nil {
+			return nil, webErr
+		}
 	}
 	if len(result.Items) > 0 || len(result.Series) > 0 {
 		c.putSuggestRichCache(key, result)
@@ -89,7 +94,7 @@ func (c *Client) SuggestRich(ctx context.Context, prefix string) (*model.Suggest
 	return &result, nil
 }
 
-func (c *Client) suggestApp(ctx context.Context, prefix string) (*appSuggestResponse, error) {
+func (c *Client) suggestApp(ctx context.Context, prefix string, filterDirectCards bool) (*appSuggestResponse, error) {
 	return withFreshDevice(ctx, c, false, func(ctx context.Context) (*appSuggestResponse, error) {
 		prefix = strings.TrimSpace(prefix)
 		if prefix == "" {
@@ -117,7 +122,9 @@ func (c *Client) suggestApp(ctx context.Context, prefix string) (*appSuggestResp
 		if err != nil {
 			return nil, err
 		}
-		items = filterAppSuggestionCards(raw, items)
+		if filterDirectCards {
+			items = filterAppSuggestionCards(raw, items)
+		}
 		return &appSuggestResponse{Items: items, Series: parseAppSuggestSeries(raw)}, nil
 	})
 }
@@ -126,7 +133,7 @@ func (c *Client) fetchWebSuggest(ctx context.Context, query string) ([]model.Ser
 	if c.webSuggestOrigin == "" {
 		return nil, errors.New("website suggestions are disabled for this client")
 	}
-	now := time.Now()
+	now := c.clock()
 	c.suggestRichMu.Lock()
 	if now.Before(c.webSuggestOpenUntil) {
 		c.suggestRichMu.Unlock()
@@ -189,7 +196,7 @@ func (c *Client) recordWebSuggestFailure() {
 	c.webSuggestFailures++
 	if c.webSuggestFailures >= webSuggestCircuitAfter {
 		c.webSuggestFailures = 0
-		c.webSuggestOpenUntil = time.Now().Add(webSuggestCircuitFor)
+		c.webSuggestOpenUntil = c.clock().Add(webSuggestCircuitFor)
 	}
 }
 
@@ -308,7 +315,7 @@ func mergeSuggestionSeries(groups ...[]model.SeriesSummary) []model.SeriesSummar
 }
 
 func validNumericSeriesID(id string) bool {
-	if id == "" || len(id) > 25 {
+	if id == "" || id == "0" || len(id) > 25 {
 		return false
 	}
 	for _, r := range id {
@@ -403,7 +410,8 @@ func parseAppSuggestSeries(raw []byte) []model.SeriesSummary {
 			suggestField(rowRaw, "tag"),
 			suggestNestedField(rowRaw, "video_data", "category"),
 		)
-		out = append(out, model.SeriesSummary{ID: id, Title: title, CoverURL: normalizeSuggestImageURL(cover), EpisodeCount: episodes, Category: category})
+		cover = normalizeSuggestImageURL(cover)
+		out = append(out, model.SeriesSummary{ID: id, Title: title, CoverURL: cover, CoverExpiresAt: protocol.URLLifetime(cover), EpisodeCount: episodes, Category: category})
 		if len(out) >= 20 {
 			break
 		}
@@ -442,7 +450,7 @@ func parseWebSuggestSeries(raw []byte) ([]model.SeriesSummary, error) {
 		}
 		out = append(out, model.SeriesSummary{
 			ID: id, Title: title, Description: description,
-			CoverURL: normalizeSuggestImageURL(cover), EpisodeCount: episodes, Category: category,
+			CoverURL: normalizeSuggestImageURL(cover), CoverExpiresAt: protocol.URLLifetime(normalizeSuggestImageURL(cover)), EpisodeCount: episodes, Category: category,
 		})
 		if len(out) >= 20 {
 			break
