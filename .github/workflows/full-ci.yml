@@ -85,15 +85,21 @@ jobs:
       - name: Run JavaScript tests
         working-directory: bindings/react-native
         run: npm ci && npm test
-      - name: Install the local Expo pod dependency
+      - name: Install iOS dependency versions compatible with the iOS 15.1 minimum
         working-directory: bindings/react-native
-        run: npm install --no-save --package-lock=false --legacy-peer-deps expo-modules-core
+        run: npm install --no-save --package-lock=false --legacy-peer-deps expo-modules-core@3.0.30 react-native@0.81.5
       - name: Compile the React Native iOS Expo module
         run: |
-          test -f bindings/react-native/node_modules/expo-modules-core/ios/ExpoModulesCore.podspec
+          expo_podspec="$(find bindings/react-native/node_modules/expo-modules-core -name ExpoModulesCore.podspec -print -quit)"
+          if [ -z "$expo_podspec" ]; then
+            find bindings/react-native/node_modules/expo-modules-core -maxdepth 3 -type f | head -80
+            echo "::error::ExpoModulesCore.podspec not found in the installed package"
+            exit 1
+          fi
+          echo "Using Expo podspec: $expo_podspec"
           pod lib lint bindings/react-native/ios/OpenhongguoReactNative.podspec \
-            --include-podspecs=bindings/react-native/node_modules/expo-modules-core/ios/ExpoModulesCore.podspec \
-            --platforms=ios --allow-warnings --no-clean
+            --include-podspecs="$expo_podspec" \
+            --platforms=ios --allow-warnings --no-clean --verbose
 
   android-bindings:
     if: ${{ github.event_name == 'pull_request' || inputs.mobile_platforms }}
@@ -118,8 +124,28 @@ jobs:
         run: bindings/mobile/build.sh android
       - name: Build Go core into the Flutter Android plugin
         run: bindings/mobile/build.sh flutter
-      - name: Compile the Flutter Android plugin
-        run: bindings/mobile/android/gradlew --project-dir bindings/flutter/android --no-daemon assembleRelease
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          cache: true
+      - name: Build Flutter host app against the local plugin
+        run: |
+          host="$RUNNER_TEMP/openhongguo-flutter-host"
+          flutter create --platforms=android --empty --project-name=openhongguo_ci "$host"
+          python3 - "$GITHUB_WORKSPACE/bindings/flutter" "$host/pubspec.yaml" <<'PY'
+          import pathlib, sys
+          package_path = pathlib.Path(sys.argv[1]).resolve().as_posix()
+          pubspec = pathlib.Path(sys.argv[2])
+          text = pubspec.read_text()
+          needle = "dependencies:\\n  flutter:\\n    sdk: flutter\\n"
+          if needle not in text:
+              raise SystemExit("generated Flutter host pubspec has an unexpected dependencies block")
+          text = text.replace(needle, needle + "  openhongguo:\\n    path: " + package_path + "\\n", 1)
+          pubspec.write_text(text)
+          PY
+          cd "$host"
+          flutter pub get
+          flutter build apk --debug
 
   flutter:
     runs-on: ubuntu-latest
