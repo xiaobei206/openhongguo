@@ -59,6 +59,10 @@ func BuildMiniReelRegisterRequest(id MiniReelIdentity, now time.Time, seed []byt
 		return MiniReelRegisterRequest{}, errors.New("mini-reel registration timestamp is missing")
 	}
 	d := id.Device.OrDefault()
+	deviceKind, padFlag := "phone", 0
+	if d.Pad {
+		deviceKind, padFlag = "pad", 1
+	}
 	stamp := now.UnixMilli()
 	ts := uint32(stamp / 1000)
 	versionCode := PlaybackVersionCode
@@ -153,12 +157,12 @@ func BuildMiniReelRegisterRequest(id MiniReelIdentity, now time.Time, seed []byt
 		"dpi":                     {strconv.Itoa(d.DPI)},
 		"update_version_code":     {strconv.Itoa(versionCode)},
 		"host_abi":                {"arm64-v8a"},
-		"dragon_device_type":      {"phone"},
+		"dragon_device_type":      {deviceKind},
 		"pv_player":               {strconv.Itoa(versionCode)},
 		"compliance_status":       {"0"},
 		"need_personal_recommend": {"1"},
 		"player_so_load":          {"1"},
-		"is_android_pad_screen":   {"0"},
+		"is_android_pad_screen":   {strconv.Itoa(padFlag)},
 		"tt_data":                 {"a"},
 		"ts":                      {strconv.FormatUint(uint64(ts), 10)},
 		"_rticket":                {strconv.FormatInt(stamp, 10)},
