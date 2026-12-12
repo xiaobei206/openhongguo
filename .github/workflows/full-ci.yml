@@ -97,28 +97,63 @@ jobs:
           test -f "$deps/node_modules/react-native/package.json"
       - name: Compile the React Native iOS Expo module
         run: |
-          deps="$RUNNER_TEMP/openhongguo-ios-deps/node_modules"
-          expo_podspec="$(find "$deps/expo-modules-core" -name ExpoModulesCore.podspec -print -quit)"
-          react_inspector="$(find "$deps/react-native" -name 'React-jsinspector.podspec' -print -quit)"
-          if [ -z "$expo_podspec" ] || [ -z "$react_inspector" ]; then
-            find "$deps/expo-modules-core" "$deps/react-native" -name '*.podspec' -print | sort
-            echo "::error::Expo or React Native local podspecs are incomplete"
-            exit 1
-          fi
-          echo "Using Expo podspec: $expo_podspec"
-          echo "Using local React inspector podspec: $react_inspector"
-          # ExpoModulesCore depends on several RN podspecs that are shipped locally.
-          # React-Core-prebuilt is an internal optional package variant with no source,
-          # so keep it out of the ancillary-podspec glob for this lint-only build.
-          for prebuilt_spec in React-Core-prebuilt.podspec ReactNativeDependencies.podspec; do
-            while IFS= read -r spec_path; do
-              mv "$spec_path" "$spec_path.ci-excluded"
-              echo "Excluded prebuilt podspec: $spec_path"
-            done < <(find "$deps/react-native" -name "$prebuilt_spec" -print)
-          done
-          pod lib lint bindings/react-native/ios/OpenhongguoReactNative.podspec \
-            --include-podspecs="$deps/{expo-modules-core,react-native}/**/*.podspec" \
-            --platforms=ios --allow-warnings --no-clean --verbose
+          host="$RUNNER_TEMP/openhongguo-rn-host"
+          mkdir -p "$host"
+          cat > "$host/package.json" <<JSON
+          {
+            "private": true,
+            "name": "openhongguo-rn-host",
+            "version": "1.0.0",
+            "main": "index.js",
+            "dependencies": {
+              "expo": "54.0.30",
+              "expo-modules-core": "3.0.30",
+              "react": "19.1.0",
+              "react-native": "0.81.5",
+              "react-native-openhongguo": "file:${GITHUB_WORKSPACE}/bindings/react-native"
+            }
+          }
+          JSON
+          cat > "$host/app.json" <<'JSON'
+          {
+            "expo": {
+              "name": "OpenhongguoRNHost",
+              "slug": "openhongguo-rn-host",
+              "version": "1.0.0",
+              "newArchEnabled": true,
+              "ios": { "bundleIdentifier": "dev.openhongguo.rnhost" }
+            }
+          }
+          JSON
+          cat > "$host/index.js" <<'JS'
+          import { registerRootComponent } from 'expo';
+          import React from 'react';
+          import { Text, View } from 'react-native';
+
+          function App() {
+            return React.createElement(
+              View,
+              null,
+              React.createElement(Text, null, 'Openhongguo React Native CI host')
+            );
+          }
+
+          registerRootComponent(App);
+          JS
+          npm install --prefix "$host" --legacy-peer-deps
+          cd "$host"
+          npx expo prebuild --platform ios --no-install
+          cd ios
+          pod install --repo-update
+          grep -q 'OpenhongguoReactNative' Podfile.lock
+          xcodebuild \
+            -workspace OpenhongguoRNHost.xcworkspace \
+            -scheme OpenhongguoRNHost \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build
 
   android-bindings:
     if: ${{ github.event_name == 'pull_request' || inputs.mobile_platforms }}
