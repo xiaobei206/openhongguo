@@ -1,6 +1,7 @@
 package protocol
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -23,14 +24,15 @@ func fixture(t *testing.T, name string) []byte {
 }
 
 func TestStripPKCS7ValidatesEveryPaddingByte(t *testing.T) {
-	valid, err := stripPKCS7([]byte{'u', 'r', 'l', 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c})
+	validInput := append([]byte("url"), bytes.Repeat([]byte{13}, 13)...)
+	valid, err := stripPKCS7(validInput)
 	if err != nil || string(valid) != "url" {
 		t.Fatalf("valid padding = %q, err=%v", valid, err)
 	}
 	for _, invalid := range [][]byte{
 		{},
 		{'x', 0},
-		{'x', 2, 1},
+		{'x', 2, 3},
 		{'x', 17},
 	} {
 		if _, err := stripPKCS7(invalid); err == nil {
