@@ -65,8 +65,8 @@ func TestPlaybackFallbackAPISearchesLaterGroupsForEpisode(t *testing.T) {
 	raw, err := json.Marshal(map[string]any{
 		"code": 0,
 		"data": map[string]any{
-			"1004": map[string]any{"some-other-episode": makeRow("https://play-test.fqnovel.com/other-1004")},
-			"1": map[string]any{"some-other-episode": makeRow("https://play-test.fqnovel.com/other-1")},
+			"1004":             map[string]any{"some-other-episode": makeRow("https://play-test.fqnovel.com/other-1004")},
+			"1":                map[string]any{"some-other-episode": makeRow("https://play-test.fqnovel.com/other-1")},
 			"video_model_data": map[string]any{episodeID: makeRow(wantedURL)},
 		},
 	})
