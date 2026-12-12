@@ -36,7 +36,7 @@ func TestPlaybackFallbackAPIExtractsStringEncodedV5Model(t *testing.T) {
 func TestPlaybackFallbackAPIReadsDynamicGroup(t *testing.T) {
 	const episodeID = "7100000000000201"
 	modelBody, err := json.Marshal(map[string]any{
-		"video_id": "dynamic-video",
+		"video_id":     "dynamic-video",
 		"fallback_api": "https://play-test.fqnovel.com/dynamic-fallback?token=dynamic",
 	})
 	if err != nil {
