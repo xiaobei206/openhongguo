@@ -1,5 +1,4 @@
-# Extended binding checks are intentionally manual.
-# Set mobile_platforms=true when Android emulator and macOS/iOS validation is needed.
+# Extended binding checks run on pull requests; mobile integration suites can be enabled manually.
 name: full validation
 
 on:
@@ -22,7 +21,7 @@ permissions:
 
 concurrency:
   group: full-validation-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 env:
   GOMOBILE_VERSION: v0.0.0-20261011034528-197770444867
