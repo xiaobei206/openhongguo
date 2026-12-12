@@ -2257,9 +2257,12 @@ func oneLineText(s string) string {
 	if i := strings.IndexAny(s, "\n"); i >= 0 {
 		s = s[:i]
 	}
-	if utf8.RuneCountInString(s) > 120 {
-		runes := []rune(s)
-		s = string(runes[:120])
+	if len(s) > 120 {
+		cut := 120
+		for cut > 0 && !utf8.RuneStart(s[cut]) {
+			cut--
+		}
+		s = s[:cut]
 	}
 	return strings.Join(strings.Fields(s), " ")
 }
