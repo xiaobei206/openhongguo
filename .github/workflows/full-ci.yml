@@ -3,6 +3,12 @@
 name: full validation
 
 on:
+  pull_request:
+    paths:
+      - "**.go"
+      - "bindings/**"
+      - "signer/**"
+      - ".github/workflows/full-ci.yml"
   workflow_dispatch:
     inputs:
       mobile_platforms:
@@ -57,6 +63,31 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: npm test
+
+  react-native-ios:
+    if: ${{ github.event_name == 'pull_request' || inputs.mobile_platforms }}
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: bindings/mobile/core/go.mod
+          cache-dependency-path: bindings/mobile/core/go.sum
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Install gomobile
+        run: |
+          go install golang.org/x/mobile/cmd/gomobile@$GOMOBILE_VERSION golang.org/x/mobile/cmd/gobind@$GOMOBILE_VERSION
+          gomobile init
+      - name: Build iOS Go framework for React Native
+        run: bindings/mobile/build.sh react-native-ios
+      - name: Run JavaScript tests
+        working-directory: bindings/react-native
+        run: npm ci && npm test
+      - name: Compile the React Native iOS Expo module
+        run: pod lib lint bindings/react-native/ios/OpenhongguoReactNative.podspec --allow-warnings --no-clean
 
   flutter:
     runs-on: ubuntu-latest
