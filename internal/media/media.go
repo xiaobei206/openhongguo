@@ -121,6 +121,21 @@ func (l *Launcher) Decrypt(ctx context.Context, src, audio, keyHex, path string,
 	if strings.TrimSpace(path) == "" {
 		return 0, errors.New("decrypt path is empty")
 	}
+	if err := validateFFmpegInput(src); err != nil {
+		return 0, fmt.Errorf("invalid source input: %w", err)
+	}
+	if strings.TrimSpace(audio) != "" {
+		if err := validateFFmpegInput(audio); err != nil {
+			return 0, fmt.Errorf("invalid audio input: %w", err)
+		}
+	}
+	// Absolute output paths cannot be mistaken for FFmpeg command-line flags,
+	// even when the caller supplies a relative path beginning with '-'.
+	absolutePath, err := filepath.Abs(path)
+	if err != nil {
+		return 0, fmt.Errorf("invalid output path: %w", err)
+	}
+	path = absolutePath
 	lookup := l.LookPath
 	if lookup == nil {
 		lookup = exec.LookPath
@@ -129,8 +144,10 @@ func (l *Launcher) Decrypt(ctx context.Context, src, audio, keyHex, path string,
 	if err != nil {
 		return 0, errors.New("ffmpeg is not installed; it is required to decrypt cenc-aes-ctr media")
 	}
-	if _, err := os.Stat(path); err == nil {
+	if _, err := os.Lstat(path); err == nil {
 		return 0, errors.New("output file already exists")
+	} else if !os.IsNotExist(err) {
+		return 0, fmt.Errorf("cannot inspect output path: %w", err)
 	}
 	args := append(ffmpegInputArgs(src, audio, key, 0, limitSeconds),
 		"-c", "copy", "-movflags", "+faststart", "-f", "mp4", path)
@@ -277,6 +294,27 @@ func isLocalFile(p string) bool {
 	}
 	info, err := os.Stat(p)
 	return err == nil && info.Mode().IsRegular()
+}
+
+// validateFFmpegInput only permits HTTP(S) URLs or an existing absolute
+// regular file. Other FFmpeg protocols (file:, concat:, pipe:, etc.) could
+// expose local files or perform unintended I/O.
+func validateFFmpegInput(raw string) error {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return errors.New("media input is empty")
+	}
+	if filepath.IsAbs(raw) {
+		info, err := os.Stat(raw)
+		if err != nil {
+			return fmt.Errorf("local media input is unavailable: %w", err)
+		}
+		if !info.Mode().IsRegular() {
+			return errors.New("local media input must be a regular file")
+		}
+		return nil
+	}
+	return validateMediaURL(raw)
 }
 
 // validateMediaURL accepts only absolute http and https URLs.
