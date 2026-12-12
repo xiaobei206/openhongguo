@@ -3,6 +3,7 @@ package sdk
 import (
 	"context"
 	"fmt"
+	"sync/atomic"
 	"net/url"
 	"strings"
 	"sync"
@@ -54,6 +55,87 @@ func (t *miniReelTestTransport) counts() (int, int) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return t.registrations, t.activations
+}
+
+type heartbeatRaceStore struct {
+	mu sync.Mutex
+	profile *DeviceProfile
+}
+
+func (s *heartbeatRaceStore) Load(context.Context) (*DeviceProfile, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.profile == nil {
+		return nil, ErrProfileNotFound
+	}
+	return cloneDeviceProfile(s.profile), nil
+}
+func (s *heartbeatRaceStore) Save(_ context.Context, p *DeviceProfile) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.profile = cloneDeviceProfile(p)
+	return nil
+}
+func (s *heartbeatRaceStore) Reset(context.Context) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.profile = nil
+	return nil
+}
+
+type heartbeatRaceTransport struct {
+	calls atomic.Int32
+	heartbeatStarted chan struct{}
+	releaseHeartbeat chan struct{}
+}
+func (t *heartbeatRaceTransport) Do(ctx context.Context, req *Request) (*Response, error) {
+	if t.calls.Add(1) == 1 {
+		close(t.heartbeatStarted)
+		select {
+		case <-t.releaseHeartbeat:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+		return &Response{StatusCode: 200, Body: []byte(`{"device_id_str":"old-device","install_id_str":"old-install","klink_egdi":"old-egdi"}`)}, nil
+	}
+	return &Response{StatusCode: 200, Body: []byte(`{"device_id_str":"new-device","install_id_str":"new-install","klink_egdi":"new-egdi"}`)}, nil
+}
+
+func TestStaleHeartbeatCannotOverwriteResetDevice(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0).UTC()
+	device := model.DefaultDevice
+	store := &heartbeatRaceStore{profile: &DeviceProfile{
+		DeviceID: "old-device", InstallID: "old-install", CDID: "old-cdid", ReqID: "old-req",
+		OpenUDID: "old-openudid", ClientUDID: "old-client", LastDeviceHeartbeatAt: now.Add(-7*time.Hour).UnixMilli(),
+		Device: &device,
+	}}
+	transport := &heartbeatRaceTransport{heartbeatStarted: make(chan struct{}), releaseHeartbeat: make(chan struct{})}
+	c, err := NewClient(Options{
+		Transport: transport, ProfileStore: store,
+		Clock: func() time.Time { return now },
+		APIOrigin: "https://api.test", RegisterOrigin: "https://register.test",
+	})
+	if err != nil { t.Fatal(err) }
+	profile, err := store.Load(context.Background())
+	if err != nil { t.Fatal(err) }
+
+	heartbeatDone := make(chan struct{})
+	go func() {
+		defer close(heartbeatDone)
+		c.ensureDeviceHeartbeat(context.Background(), profile)
+	}()
+	<-transport.heartbeatStarted
+	if err := c.ResetDevice(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	close(transport.releaseHeartbeat)
+	<-heartbeatDone
+
+	final, err := store.Load(context.Background())
+	if err != nil { t.Fatal(err) }
+	if final.DeviceID != "new-device" || final.InstallID != "new-install" || final.KlinkEGDI != "new-egdi" {
+		t.Fatalf("stale heartbeat overwrote reset identity: %+v", final)
+	}
 }
 
 func TestOverlayMiniReelProfileDoesNotReuseCatalogCookies(t *testing.T) {
