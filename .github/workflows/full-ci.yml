@@ -21,7 +21,8 @@ permissions:
 
 concurrency:
   # A newer commit supersedes a running validation; do not leave the latest PR head queued behind stale builds.
-  group: full-validation-${{ github.ref }}
+  # Isolate each commit so a stale macOS/Xcode build cannot queue the current PR head.
+  group: full-validation-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 
 env:
