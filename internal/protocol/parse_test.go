@@ -119,7 +119,7 @@ func TestParsePlaybackRejectsMixedProtectedAndClearStreams(t *testing.T) {
 			map[string]any{
 				"main_url":   "https://media.invalid/protected.mp4",
 				"video_meta": map[string]any{"codec_type": "h264", "definition": "720p"},
-				"spade_a": "key-a",
+				"spade_a":    "key-a",
 			},
 			map[string]any{
 				"main_url":   "https://media.invalid/clear.mp4",
