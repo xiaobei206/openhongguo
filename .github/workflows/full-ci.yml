@@ -89,7 +89,9 @@ jobs:
         run: |
           deps="$RUNNER_TEMP/openhongguo-ios-deps"
           mkdir -p "$deps"
-          printf '%s\\n' '{"private":true,"name":"openhongguo-ios-deps","version":"1.0.0"}' > "$deps/package.json"
+          cat > "$deps/package.json" <<'JSON'
+          {"private":true,"name":"openhongguo-ios-deps","version":"1.0.0"}
+          JSON
           npm install --prefix "$deps" --legacy-peer-deps expo-modules-core@3.0.30 react-native@0.81.5
           test -f "$deps/node_modules/expo-modules-core/package.json"
           test -f "$deps/node_modules/react-native/package.json"
