@@ -77,4 +77,7 @@ func TestLoad(t *testing.T) {
 	if len(s.Queries) != len(QueryTypes) || s.Queries[1].Fields[1].JSONName != "pageSize" {
 		t.Errorf("queries = %+v", s.Queries)
 	}
+	if len(s.Queries) == 0 || len(s.Queries[0].Fields) < 3 || s.Queries[0].Fields[2].JSONName != "filterIds" {
+		t.Errorf("DiscoverOptions.FilterIDs generated name = %+v, want filterIds", s.Queries[0].Fields)
+	}
 }
