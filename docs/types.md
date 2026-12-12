@@ -637,7 +637,7 @@ DiscoverOptions 选择一个发现页。Channel 是书城频道名，空频道�
 |---|---|---|
 | `cursor` | string |  |
 | `channel` | string |  |
-| `filterIDs` | string 列表 | FilterIDs are previously shown series IDs to exclude from later feed pages. IDs are normalized to numeric, unique values and capped at 60. |
+| `filterIds` | string 列表 | FilterIDs are previously shown series IDs to exclude from later feed pages. IDs are normalized to numeric, unique values and capped at 60. |
 
 ### SearchOptions
 
