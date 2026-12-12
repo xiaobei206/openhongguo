@@ -66,6 +66,7 @@ export type ErrorCode =
   | 'DEVICE_REJECTED'
   | 'END_OF_LIST'
   | 'ALBUM_UNAVAILABLE'
+  | 'CANCELLED'
   | 'UNKNOWN';
 
 /** OpenhongguoError 是 SDK 返回的错误。 */
