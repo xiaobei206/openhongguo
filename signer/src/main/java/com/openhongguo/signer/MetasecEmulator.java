@@ -203,7 +203,7 @@ public class MetasecEmulator extends AbstractJni {
                 StringBuilder sb = new StringBuilder();
                 sb.append("[fmt] w2=").append((int) w2)
                         .append(" fmt=").append(fmt)
-                        .append(" x3=").append(readCString(backend, x3, 80))
+                        .append(" x3_present=").append(x3 > 0x1000)
                         .append(" lr=").append(loc(lr));
                 for (int i = 0; i < regs.length; i++) {
                     long v = backend.reg_read(regs[i]).longValue();
@@ -811,7 +811,7 @@ public class MetasecEmulator extends AbstractJni {
     }
 
     public Map<String, String> getFeatureHash(String url, byte[] body) {
-        System.out.println("[openhongguo-signer] getFeatureHash url=" + url
+        System.out.println("[openhongguo-signer] getFeatureHash url_present=" + (url != null)
                 + " body=" + (body != null ? body.length + "B" : "null")
                 + " handle=0x" + Long.toHexString(sdkHandle));
 
@@ -973,12 +973,12 @@ public class MetasecEmulator extends AbstractJni {
         if (did != null && !did.equals(lastDeviceId)) {
             k3Class.callStaticJniMethodObject(emulator, sig, 0x2000002, 0, sdkHandle, new StringObject(vm, did), app);
             lastDeviceId = did;
-            System.out.println("[openhongguo-signer] setDeviceID " + did);
+            System.out.println("[openhongguo-signer] device identity updated");
         }
         if (iid != null && !iid.equals(lastInstallId)) {
             k3Class.callStaticJniMethodObject(emulator, sig, 0x2000003, 0, sdkHandle, new StringObject(vm, iid), app);
             lastInstallId = iid;
-            System.out.println("[openhongguo-signer] setInstallID " + iid);
+            System.out.println("[openhongguo-signer] install identity updated");
         }
     }
 
@@ -996,18 +996,15 @@ public class MetasecEmulator extends AbstractJni {
                     + " handle=0x" + Long.toHexString(handle));
         }
         if (signingActive) {
-            String str = null;
+            int payloadLength = -1;
             try {
-                DvmObject<?> s = vaList.getObjectArg(3);
-                if (s != null && s.getValue() != null) {
-                    str = String.valueOf(s.getValue());
-                    if (str.length() > 80) {
-                        str = str.substring(0, 80) + "...";
-                    }
+                DvmObject<?> value = vaList.getObjectArg(3);
+                if (value != null && value.getValue() != null) {
+                    payloadLength = String.valueOf(value.getValue()).length();
                 }
             } catch (Exception ignored) {
             }
-            logCb("op=0x" + Integer.toHexString(opcode) + " str=" + str);
+            logCb("op=0x" + Integer.toHexString(opcode) + " payload_length=" + payloadLength);
         }
         switch (opcode) {
             case 0x1000000e:
