@@ -59,7 +59,6 @@ func decodePlaybackBase64(value string) ([]byte, error) {
 	return base64.RawURLEncoding.DecodeString(strings.TrimRight(value, "="))
 }
 
-
 // stripPKCS7 validates and removes a complete PKCS#7 padding block.
 func stripPKCS7(plaintext []byte) ([]byte, error) {
 	if len(plaintext) == 0 {
