@@ -1,3 +1,7 @@
+## 1.1.0
+
+- 见 [v1.1.0 的发布说明](https://github.com/xiaobei206/openhongguo/releases/tag/v1.1.0)。
+
 ## 1.0.9
 
 - Add `SuggestRich`, which merges native signed search suggestions with public website short-drama cards, de-duplicates results, and uses bounded timeout/circuit-breaker/cache behavior; the existing `Suggest` API remains compatible.
