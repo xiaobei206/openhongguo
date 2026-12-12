@@ -87,6 +87,13 @@ jobs:
       - name: Run JavaScript tests
         working-directory: bindings/react-native
         run: npm ci && npm test
+      - name: Pack the React Native npm package for an actual consumer install
+        id: pack-rn-module
+        working-directory: bindings/react-native
+        run: |
+          package_file="$(npm pack --pack-destination "$RUNNER_TEMP" --silent)"
+          test -f "$RUNNER_TEMP/$package_file"
+          echo "tarball=$RUNNER_TEMP/$package_file" >> "$GITHUB_OUTPUT"
       - name: Install iOS dependency versions compatible with the iOS 15.1 minimum
         run: |
           deps="$RUNNER_TEMP/openhongguo-ios-deps"
@@ -112,7 +119,7 @@ jobs:
               "expo-modules-core": "3.0.30",
               "react": "19.1.0",
               "react-native": "0.81.5",
-              "react-native-openhongguo": "file:${GITHUB_WORKSPACE}/bindings/react-native"
+              "react-native-openhongguo": "file:${{ steps.pack-rn-module.outputs.tarball }}"
             }
           }
           JSON
