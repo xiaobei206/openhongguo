@@ -93,6 +93,14 @@ react_native() {
 	echo "prepared $(cd "$here/../react-native" && pwd)"
 }
 
+# react_native_ios prepares only the iOS pod; it deliberately does not require
+# an Android SDK/NDK, so CI can compile the Swift Expo module on macOS.
+react_native_ios() {
+	core_ios
+	put_ios_only "$here/../react-native/ios"
+	echo "prepared $(cd "$here/../react-native" && pwd) for iOS"
+}
+
 flutter() {
 	core_android
 	put_android "$here/../flutter/android"
@@ -109,6 +117,7 @@ case "${1:-all}" in
 android) android ;;
 ios) ios ;;
 react-native) react_native ;;
+react-native-ios) react_native_ios ;;
 flutter) flutter ;;
 all) android && ios && react_native && flutter ;;
 *)
