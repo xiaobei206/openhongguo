@@ -86,8 +86,15 @@ jobs:
       - name: Run JavaScript tests
         working-directory: bindings/react-native
         run: npm ci && npm test
+      - name: Install the local Expo pod dependency
+        working-directory: bindings/react-native
+        run: npm install --no-save --package-lock=false --legacy-peer-deps expo-modules-core
       - name: Compile the React Native iOS Expo module
-        run: pod lib lint bindings/react-native/ios/OpenhongguoReactNative.podspec --allow-warnings --no-clean
+        run: |
+          test -f bindings/react-native/node_modules/expo-modules-core/ios/ExpoModulesCore.podspec
+          pod lib lint bindings/react-native/ios/OpenhongguoReactNative.podspec \
+            --include-podspecs=bindings/react-native/node_modules/expo-modules-core/ios/ExpoModulesCore.podspec \
+            --platforms=ios --allow-warnings --no-clean
 
   flutter:
     runs-on: ubuntu-latest
