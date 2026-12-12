@@ -128,13 +128,22 @@ export function nodeTransport({ timeoutMs = 30_000 } = {}) {
       const r = mod.request(url, { method: req.method || 'GET', headers: req.headers, timeout: timeoutMs }, (res) => {
         const chunks = [];
         let size = 0;
+        let oversized = false;
         res.on('data', (c) => {
+          if (oversized) return;
           size += c.length;
-          if (size > MAX_BODY) r.destroy(new Error('response body too large'));
-          else chunks.push(c);
+          if (size > MAX_BODY) {
+            oversized = true;
+            reject(new Error(`response body exceeds ${MAX_BODY} bytes`));
+            res.destroy();
+            r.destroy();
+            return;
+          }
+          chunks.push(c);
         });
         res.on('error', reject);
         res.on('end', () => {
+          if (oversized) return;
           const headers = {};
           for (const [k, v] of Object.entries(res.headers)) {
             if (k === 'set-cookie' || k === 'cookie' || v === undefined) continue;
