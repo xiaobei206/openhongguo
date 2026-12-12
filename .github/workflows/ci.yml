@@ -24,8 +24,8 @@ on:
       - "cmd/**"
       - "internal/**"
       - "testdata/**"
-      - "bindings/node/**"
-      - "bindings/mobile/core/**"
+      - "bindings/**"
+      - "signer/**"
       - "Makefile"
       - ".github/workflows/ci.yml"
   workflow_dispatch:
