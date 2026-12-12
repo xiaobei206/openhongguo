@@ -45,14 +45,14 @@ func TestParsePlaybackUsesKeyFromRetainedCompatibleStream(t *testing.T) {
 		"video_id": "key-alignment-video",
 		"video_list": []any{
 			map[string]any{
-				"main_url": "https://media.invalid/bytevc2.mp4",
+				"main_url":   "https://media.invalid/bytevc2.mp4",
 				"video_meta": map[string]any{"codec_type": "bytevc2", "definition": "1080p"},
-				"spade_a": "discarded-bytevc2-key",
+				"spade_a":    "discarded-bytevc2-key",
 			},
 			map[string]any{
-				"main_url": "https://media.invalid/h264.mp4",
+				"main_url":   "https://media.invalid/h264.mp4",
 				"video_meta": map[string]any{"codec_type": "h264", "definition": "720p"},
-				"spade_a": "retained-h264-key",
+				"spade_a":    "retained-h264-key",
 			},
 		},
 	})
@@ -83,14 +83,14 @@ func TestParsePlaybackRejectsInconsistentProtectedKeys(t *testing.T) {
 		"video_id": "inconsistent-key-video",
 		"video_list": []any{
 			map[string]any{
-				"main_url": "https://media.invalid/a.mp4",
+				"main_url":   "https://media.invalid/a.mp4",
 				"video_meta": map[string]any{"codec_type": "h264", "definition": "720p"},
-				"spade_a": "key-a",
+				"spade_a":    "key-a",
 			},
 			map[string]any{
-				"main_url": "https://media.invalid/b.mp4",
+				"main_url":   "https://media.invalid/b.mp4",
 				"video_meta": map[string]any{"codec_type": "h265", "definition": "1080p"},
-				"spade_a": "key-b",
+				"spade_a":    "key-b",
 			},
 		},
 	})
@@ -117,12 +117,12 @@ func TestParsePlaybackRejectsMixedProtectedAndClearStreams(t *testing.T) {
 		"video_id": "mixed-protection-video",
 		"video_list": []any{
 			map[string]any{
-				"main_url": "https://media.invalid/protected.mp4",
+				"main_url":   "https://media.invalid/protected.mp4",
 				"video_meta": map[string]any{"codec_type": "h264", "definition": "720p"},
 				"spade_a": "key-a",
 			},
 			map[string]any{
-				"main_url": "https://media.invalid/clear.mp4",
+				"main_url":   "https://media.invalid/clear.mp4",
 				"video_meta": map[string]any{"codec_type": "h265", "definition": "1080p"},
 			},
 		},
