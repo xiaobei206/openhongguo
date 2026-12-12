@@ -55,6 +55,11 @@ func overlayMiniReelProfile(shared *DeviceProfile, identity protocol.MiniReelIde
 	p.OpenUDID = identity.OpenUDID
 	p.ClientUDID = identity.ClientUDID
 	p.KlinkEGDI = identity.KlinkEGDI
+	// MiniReel IDs belong to a separate registration flow. Never pair them with
+	// the catalog profile's ttreq/store-region cookie values.
+	p.TTReq = ""
+	p.StoreRegion = ""
+	p.StoreRegionSrc = ""
 	// Keep catalog cookies/profile persistence separate. These are request-local
 	// playback values only; no ProfileStore.Save is performed on this clone.
 	return p
@@ -83,7 +88,9 @@ func (c *Client) registerMiniReelIdentity(ctx context.Context, shared *DevicePro
 	if err != nil {
 		return protocol.MiniReelIdentity{}, err
 	}
-	raw, _, err := c.doRaw(ctx, "POST", c.miniReelRegisterOrigin+"/service/2/device_register/?"+req.Query, req.Headers, req.Body)
+	registerCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
+	raw, _, err := c.doRaw(registerCtx, "POST", c.miniReelRegisterOrigin+"/service/2/device_register/?"+req.Query, req.Headers, req.Body)
 	if err != nil {
 		return protocol.MiniReelIdentity{}, fmt.Errorf("MiniReel device registration request failed: %w", err)
 	}
@@ -114,8 +121,8 @@ func (c *Client) activateMiniReelIdentity(ctx context.Context, identity protocol
 		"iid":             {identity.InstallID},
 		"device_platform": {protocol.DevicePlatform},
 		"os":              {"android"},
-		"version_code":    {protocol.VersionCode},
-		"version_name":    {protocol.VersionName},
+		"version_code":    {strconv.Itoa(protocol.PlaybackVersionCode)},
+		"version_name":    {protocol.PlaybackVersionName},
 		"_rticket":        {strconv.FormatInt(c.clock().UnixMilli(), 10)},
 	}
 	d := identity.Device.OrDefault()
