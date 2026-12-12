@@ -127,7 +127,9 @@ func TestStaleHeartbeatCannotOverwriteResetDevice(t *testing.T) {
 		t.Fatal(err)
 	}
 	profile, err := store.Load(context.Background())
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	heartbeatDone := make(chan struct{})
 	go func() {
@@ -142,7 +144,9 @@ func TestStaleHeartbeatCannotOverwriteResetDevice(t *testing.T) {
 	<-heartbeatDone
 
 	final, err := store.Load(context.Background())
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if final.DeviceID != "new-device" || final.InstallID != "new-install" || final.KlinkEGDI != "new-egdi" {
 		t.Fatalf("stale heartbeat overwrote reset identity: %+v", final)
 	}
