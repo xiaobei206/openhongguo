@@ -22,6 +22,23 @@ func fixture(t *testing.T, name string) []byte {
 	return b
 }
 
+func TestStripPKCS7ValidatesEveryPaddingByte(t *testing.T) {
+	valid, err := stripPKCS7([]byte{'u', 'r', 'l', 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c})
+	if err != nil || string(valid) != "url" {
+		t.Fatalf("valid padding = %q, err=%v", valid, err)
+	}
+	for _, invalid := range [][]byte{
+		{},
+		{'x', 0},
+		{'x', 2, 1},
+		{'x', 17},
+	} {
+		if _, err := stripPKCS7(invalid); err == nil {
+			t.Errorf("invalid padding %v was accepted", invalid)
+		}
+	}
+}
+
 func TestOneLineTextTruncatesAtUTF8RuneBoundary(t *testing.T) {
 	input := strings.Repeat("a", 2) + strings.Repeat("中", 130)
 	got := oneLineText(input)
