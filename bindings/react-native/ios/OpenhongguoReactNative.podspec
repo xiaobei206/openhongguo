@@ -15,9 +15,18 @@ Pod::Spec.new do |s|
   s.swift_version  = '5.9'
 
   s.dependency 'ExpoModulesCore'
-  # s.source fetches the repository root at the package version tag, so paths
-  # must be relative to that root, not relative to this podspec's directory.
-  s.source_files = 'bindings/react-native/ios/*.swift'
-  # gomobile 编译的 Go core，由 bindings/mobile/build.sh react-native 放进来。
-  s.vendored_frameworks = 'bindings/react-native/ios/OpenhongguoCore.xcframework'
+
+  # CocoaPods evaluates this spec from the repository root when linting the
+  # tagged source, but from the npm package root when Expo autolinks a local
+  # installation. Keep both layouts valid so the Swift module and its xcframework
+  # are included in real React Native apps as well as source-release validation.
+  repository_root = File.expand_path('../../..', __dir__)
+  if File.file?(File.join(repository_root, 'go.mod')) &&
+     File.directory?(File.join(repository_root, 'bindings', 'react-native', 'ios'))
+    s.source_files = 'bindings/react-native/ios/*.swift'
+    s.vendored_frameworks = 'bindings/react-native/ios/OpenhongguoCore.xcframework'
+  else
+    s.source_files = 'ios/*.swift'
+    s.vendored_frameworks = 'ios/OpenhongguoCore.xcframework'
+  end
 end
