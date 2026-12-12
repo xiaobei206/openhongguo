@@ -2,6 +2,7 @@ package sdk
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync/atomic"
 	"net/url"
@@ -45,6 +46,12 @@ func (t *miniReelTestTransport) Do(ctx context.Context, req *Request) (*Response
 		}, nil
 	case strings.HasSuffix(u.Path, "/service/2/app_alert_check/"):
 		t.activations++
+		if u.Query().Get("version_code") != "74332" || u.Query().Get("version_name") != "7.4.3.32" {
+			return nil, fmt.Errorf("MiniReel activation version mismatch: %s", u.RawQuery)
+		}
+		if !strings.Contains(req.Headers["User-Agent"], "/74332 ") {
+			return nil, fmt.Errorf("MiniReel activation User-Agent version mismatch: %q", req.Headers["User-Agent"])
+		}
 		return &Response{StatusCode: 200, Body: []byte("{}")}, nil
 	default:
 		return nil, fmt.Errorf("unexpected MiniReel test request path %q", u.Path)
@@ -150,6 +157,30 @@ func TestOverlayMiniReelProfileDoesNotReuseCatalogCookies(t *testing.T) {
 	}
 	if shared.TTReq != "catalog-ttreq" || shared.StoreRegion != "cn" || shared.StoreRegionSrc != "source" {
 		t.Fatalf("shared catalog profile was mutated: %+v", shared)
+	}
+}
+
+type contextErrorTransport struct{}
+func (contextErrorTransport) Do(ctx context.Context, _ *Request) (*Response, error) {
+	return nil, ctx.Err()
+}
+
+func TestContextCancellationIsNotRewrittenAsTransportOrSignerFailure(t *testing.T) {
+	store := &heartbeatRaceStore{}
+	c, err := NewClient(Options{Transport: contextErrorTransport{}, ProfileStore: store})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, _, err = c.doOnce(ctx, "GET", "https://api.invalid/test", nil, nil, 0)
+	if !errors.Is(err, context.Canceled) || errors.Is(err, ErrTransport) {
+		t.Fatalf("doOnce cancellation = %v", err)
+	}
+	remote := newRemoteSigner(contextErrorTransport{}, "https://signer.invalid", "")
+	_, err = remote.Do(ctx, &Request{Method: "GET", URL: "https://api.invalid/test", Headers: map[string]string{"x-medusa": "needs-signing"}})
+	if !errors.Is(err, context.Canceled) || errors.Is(err, ErrSignerUnavailable) {
+		t.Fatalf("remote signer cancellation = %v", err)
 	}
 }
 
