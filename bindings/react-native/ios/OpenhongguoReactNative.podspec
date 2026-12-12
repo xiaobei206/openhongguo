@@ -26,8 +26,8 @@ Pod::Spec.new do |s|
     s.source_files = 'bindings/react-native/ios/*.swift'
     s.vendored_frameworks = 'bindings/react-native/ios/OpenhongguoCore.xcframework'
   else
-    # Published npm packages are rooted above ios/, as used by Expo autolinking.
-    s.source_files = 'ios/*.swift'
-    s.vendored_frameworks = 'ios/OpenhongguoCore.xcframework'
+    # Expo autolinking points CocoaPods at the ios/ directory that contains this podspec.
+    s.source_files = '*.swift'
+    s.vendored_frameworks = 'OpenhongguoCore.xcframework'
   end
 end
