@@ -15,7 +15,9 @@ Pod::Spec.new do |s|
   s.swift_version  = '5.9'
 
   s.dependency 'ExpoModulesCore'
-  s.source_files = '*.swift'
+  # s.source fetches the repository root at the package version tag, so paths
+  # must be relative to that root, not relative to this podspec's directory.
+  s.source_files = 'bindings/react-native/ios/*.swift'
   # gomobile 编译的 Go core，由 bindings/mobile/build.sh react-native 放进来。
-  s.vendored_frameworks = 'OpenhongguoCore.xcframework'
+  s.vendored_frameworks = 'bindings/react-native/ios/OpenhongguoCore.xcframework'
 end
