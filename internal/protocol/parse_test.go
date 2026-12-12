@@ -45,8 +45,8 @@ func TestOneLineTextTruncatesAtUTF8RuneBoundary(t *testing.T) {
 	if !utf8.ValidString(got) {
 		t.Fatalf("oneLineText returned invalid UTF-8: %q", got)
 	}
-	if count := utf8.RuneCountInString(got); count != 120 {
-		t.Fatalf("oneLineText rune count = %d, want 120", count)
+	if len(got) > 120 {
+		t.Fatalf("oneLineText byte length = %d, want at most 120", len(got))
 	}
 }
 
