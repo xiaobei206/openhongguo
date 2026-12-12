@@ -10,6 +10,7 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicBoolean
 import org.json.JSONObject
 
 /**
@@ -23,8 +24,12 @@ class OpenhongguoPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     private val clients = ConcurrentHashMap<Int, dev.openhongguo.core.Client>()
     private val nextId = AtomicInteger()
     private val main = Handler(Looper.getMainLooper())
+    private val pendingLock = Any()
+    private val pendingCalls = mutableMapOf<Any, () -> Unit>()
+    @Volatile private var detached = false
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        synchronized(pendingLock) { detached = false }
         noBackupDir = binding.applicationContext.noBackupFilesDir
         channel = MethodChannel(binding.binaryMessenger, "dev.openhongguo/flutter")
         channel.setMethodCallHandler(this)
@@ -32,6 +37,13 @@ class OpenhongguoPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         channel.setMethodCallHandler(null)
+        val cancellations = synchronized(pendingLock) {
+            detached = true
+            val all = pendingCalls.values.toList()
+            pendingCalls.clear()
+            all
+        }
+        cancellations.forEach { cancel -> runCatching { cancel() } }
         clients.clear()
     }
 
@@ -44,7 +56,12 @@ class OpenhongguoPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                     ?: File(noBackupDir, "openhongguo/anonymous.json").path
                 val id = nextId.incrementAndGet()
                 val logger = if (call.argument<Boolean>("log") == true) {
-                    Logger { line -> main.post { channel.invokeMethod("log", mapOf("client" to id, "line" to line)) } }
+                    Logger { line ->
+                        main.post {
+                            val stillAttached = synchronized(pendingLock) { !detached }
+                            if (stillAttached) channel.invokeMethod("log", mapOf("client" to id, "line" to line))
+                        }
+                    }
                 } else {
                     null
                 }
@@ -65,9 +82,30 @@ class OpenhongguoPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                     result.success("""{"error":{"code":"INVALID_OPTIONS","message":"openhongguo: client was released"}}""")
                     return
                 }
-                client.start(call.argument<String>("method").orEmpty(), call.argument<String>("args").orEmpty()) { out ->
-                    // 结果要在主线程交回。
-                    main.post { result.success(out) }
+                val token = Any()
+                val completed = AtomicBoolean(false)
+                val coreCall = client.start(call.argument<String>("method").orEmpty(), call.argument<String>("args").orEmpty()) { out ->
+                    completed.set(true)
+                    val shouldDeliver = synchronized(pendingLock) {
+                        pendingCalls.remove(token)
+                        !detached
+                    }
+                    if (shouldDeliver) {
+                        // Results must reach Flutter's main thread, but never an engine
+                        // that has already detached.
+                        main.post {
+                            val stillAttached = synchronized(pendingLock) { !detached }
+                            if (stillAttached) result.success(out)
+                        }
+                    }
+                }
+                val cancelCall: () -> Unit = { coreCall.cancel(); Unit }
+                synchronized(pendingLock) {
+                    if (detached) {
+                        cancelCall()
+                    } else if (!completed.get()) {
+                        pendingCalls[token] = cancelCall
+                    }
                 }
             }
             "releaseClient" -> {

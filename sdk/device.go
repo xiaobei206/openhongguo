@@ -49,6 +49,16 @@ type ProfileStore interface {
 	Reset(ctx context.Context) error
 }
 
+// sameProfileIdentity reports whether two loaded snapshots still name the same
+// registered anonymous installation. Heartbeat responses must not overwrite a
+// profile that ResetDevice has replaced while the network request was in flight.
+func sameProfileIdentity(a, b *DeviceProfile) bool {
+	return a != nil && b != nil &&
+		a.DeviceID != "" && a.InstallID != "" &&
+		a.DeviceID == b.DeviceID && a.InstallID == b.InstallID &&
+		a.CDID == b.CDID && a.ReqID == b.ReqID
+}
+
 // NewAnonymousDeviceProfile 用密码学安全的随机数填充身份字段。
 // entropy 为 nil 时使用 crypto/rand；clock 为 nil 时使用 time.Now。
 func NewAnonymousDeviceProfile(entropy io.Reader, clock func() time.Time) (*DeviceProfile, error) {

@@ -39,6 +39,15 @@ core_ios() {
 		-trimpath -ldflags="-s -w" -o "$out/OpenhongguoCore.xcframework" .)
 }
 
+# core_react_native_ios builds only the device and simulator slices RN needs.
+# Do not build a macOS slice here; put_ios_only would immediately remove it.
+core_react_native_ios() {
+	[ -d "$out/OpenhongguoCore.xcframework" ] && return
+	mkdir -p "$out"
+	(cd "$core" && gomobile bind -target ios,iossimulator -iosversion 13 \
+		-trimpath -ldflags="-s -w" -o "$out/OpenhongguoCore.xcframework" .)
+}
+
 # put_android DIR 把 core 放进 Android 库工程 DIR。
 put_android() {
 	rm -rf "$1/libs/core.jar" "$1/src/main/jniLibs"
@@ -93,6 +102,14 @@ react_native() {
 	echo "prepared $(cd "$here/../react-native" && pwd)"
 }
 
+# react_native_ios prepares only the iOS pod; it deliberately does not require
+# an Android SDK/NDK, so CI can compile the Swift Expo module on macOS.
+react_native_ios() {
+	core_react_native_ios
+	put_ios_only "$here/../react-native/ios"
+	echo "prepared $(cd "$here/../react-native" && pwd) for iOS"
+}
+
 flutter() {
 	core_android
 	put_android "$here/../flutter/android"
@@ -109,6 +126,7 @@ case "${1:-all}" in
 android) android ;;
 ios) ios ;;
 react-native) react_native ;;
+react-native-ios) react_native_ios ;;
 flutter) flutter ;;
 all) android && ios && react_native && flutter ;;
 *)

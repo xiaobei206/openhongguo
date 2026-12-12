@@ -1619,12 +1619,12 @@ data class DiscoverOptions(
      * FilterIDs are previously shown series IDs to exclude from later feed pages.
      * IDs are normalized to numeric, unique values and capped at 60.
      */
-    val filterIDs: List<String>? = null,
+    val filterIds: List<String>? = null,
 ) {
     internal fun toJson(): JSONObject = JSONObject().apply {
         cursor?.let { put("cursor", it) }
         channel?.let { put("channel", it) }
-        filterIDs?.let { put("filterIDs", JSONArray(it)) }
+        filterIds?.let { put("filterIds", JSONArray(it)) }
     }
 }
 

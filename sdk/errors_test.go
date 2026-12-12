@@ -1,6 +1,8 @@
 package sdk
 
 import (
+	"bytes"
+	"compress/gzip"
 	"errors"
 	"fmt"
 	"testing"
@@ -8,6 +10,25 @@ import (
 
 	"github.com/beilunyang/openhongguo/internal/protocol"
 )
+
+func TestDecodeBodyRejectsDecompressedResponseOverLimit(t *testing.T) {
+	var compressed bytes.Buffer
+	writer := gzip.NewWriter(&compressed)
+	if _, err := writer.Write(bytes.Repeat([]byte("x"), (8<<20)+1)); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	_, err := decodeBody(&Response{
+		StatusCode: 200,
+		Headers:    map[string]string{"Content-Encoding": "gzip"},
+		Body:       compressed.Bytes(),
+	})
+	if !errors.Is(err, ErrTransport) {
+		t.Fatalf("decodeBody oversized response error = %v, want ErrTransport", err)
+	}
+}
 
 func TestReadAnonymousPreservesHTTPStatusOnTypedErrors(t *testing.T) {
 	for _, tc := range []struct {

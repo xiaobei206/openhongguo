@@ -328,6 +328,7 @@ func playSeries(ctx context.Context, client *sdk.Client, rec *recorder, cfg Conf
 	}
 
 	rec.forget(protocol.PathPlaybackV5)
+	rec.forget(protocol.PathPlaybackDynamic)
 	rec.forget(protocol.PathPlayback)
 	rec.forget(protocol.PathVideoTab)
 	pb, err := client.ResolvePlayback(ctx, page.Items[0].ID, sdk.PlaybackOptions{})
@@ -347,7 +348,7 @@ func playSeries(ctx context.Context, client *sdk.Client, rec *recorder, cfg Conf
 	// paths. Choose the response that actually parses as a playback model.
 	// Normalize per-episode envelopes to the shared fixture shape before compare.
 	playbackPath := ""
-	for _, candidate := range []string{protocol.PathVideoTab, protocol.PathPlaybackV5, protocol.PathPlayback} {
+	for _, candidate := range []string{protocol.PathVideoTab, protocol.PathPlaybackDynamic, protocol.PathPlaybackV5, protocol.PathPlayback} {
 		body, ok := rec.body(candidate)
 		if !ok {
 			continue
@@ -540,15 +541,14 @@ func episodeEnvelope(body []byte, episodeID string) []byte {
 	}
 	entry, ok := data[episodeID]
 	if !ok {
-		var group map[string]json.RawMessage
-		if json.Unmarshal(data["1004"], &group) == nil {
-			entry, ok = group[episodeID]
-		}
-	}
-	if !ok {
-		var group map[string]json.RawMessage
-		if json.Unmarshal(data["video_model_data"], &group) == nil {
-			entry, ok = group[episodeID]
+		for _, groupName := range []string{"1", "1004", "video_model_data"} {
+			var group map[string]json.RawMessage
+			if json.Unmarshal(data[groupName], &group) != nil {
+				continue
+			}
+			if entry, ok = group[episodeID]; ok {
+				break
+			}
 		}
 	}
 	if !ok {

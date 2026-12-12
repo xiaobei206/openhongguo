@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/beilunyang/openhongguo/sdk/model"
 )
@@ -833,6 +834,7 @@ func ParsePlayback(raw []byte, episodeID string) (*model.Playback, error) {
 		return nil, fmt.Errorf("playback model is not JSON: %w", err)
 	}
 	items := []playbackItem{}
+	streamKeyMaterials := []string{}
 	if list := bytes.TrimSpace(video.VideoList); len(list) > 0 && string(list) != "null" && string(list) != "[]" {
 		items, err = playbackItems(video.VideoList)
 		if err != nil {
@@ -876,10 +878,8 @@ func ParsePlayback(raw []byte, episodeID string) (*model.Playback, error) {
 		if stream.URL == "" {
 			continue
 		}
-		if out.KeyMaterial == "" {
-			out.KeyMaterial = item.wrappedKey()
-		}
 		out.Streams = append(out.Streams, stream)
+		streamKeyMaterials = append(streamKeyMaterials, item.wrappedKey())
 	}
 	if len(out.Streams) == 0 {
 		return nil, fmt.Errorf("playback model unavailable")
@@ -900,21 +900,38 @@ func ParsePlayback(raw []byte, episodeID string) (*model.Playback, error) {
 	if !hasCompatible {
 		return nil, fmt.Errorf("playback model contains only ByteVC2/VVC streams; no compatible H.264/HEVC rendition is available")
 	}
-	filtered := out.Streams[:0]
-	for _, stream := range out.Streams {
-		if !isByteVC2Codec(stream.Codec) {
-			filtered = append(filtered, stream)
+	filtered := make([]model.Stream, 0, len(out.Streams))
+	filteredKeys := make([]string, 0, len(out.Streams))
+	for i, stream := range out.Streams {
+		if isByteVC2Codec(stream.Codec) {
+			continue
 		}
+		filtered = append(filtered, stream)
+		filteredKeys = append(filteredKeys, streamKeyMaterials[i])
 	}
 	out.Streams = filtered
 	out.AudioURL = audioURL
-	out.Protected = true
-	for _, stream := range out.Streams {
+	hasProtected, hasClear := false, false
+	for i, stream := range out.Streams {
 		if !stream.Protected {
-			out.Protected = false
-			break
+			hasClear = true
+			continue
+		}
+		hasProtected = true
+		key := filteredKeys[i]
+		if key == "" {
+			continue
+		}
+		if out.KeyMaterial == "" {
+			out.KeyMaterial = key
+		} else if out.KeyMaterial != key {
+			return nil, fmt.Errorf("protected playback representations do not share key material")
 		}
 	}
+	if hasProtected && hasClear {
+		return nil, fmt.Errorf("playback model mixes protected and clear streams")
+	}
+	out.Protected = hasProtected
 	return out, nil
 }
 
@@ -2246,7 +2263,11 @@ func oneLineText(s string) string {
 		s = s[:i]
 	}
 	if len(s) > 120 {
-		s = s[:120]
+		cut := 120
+		for cut > 0 && !utf8.RuneStart(s[cut]) {
+			cut--
+		}
+		s = s[:cut]
 	}
 	return strings.Join(strings.Fields(s), " ")
 }

@@ -168,6 +168,18 @@ func TestDecryptRejectsBadKeyAndExistingOutput(t *testing.T) {
 	}
 }
 
+func TestDecryptRejectsNonHTTPFFmpegProtocols(t *testing.T) {
+	l := &Launcher{Out: io.Discard, Err: io.Discard, LookPath: func(string) (string, error) { return "/bin/true", nil }}
+	for _, input := range []string{"file:///etc/passwd", "concat:https://a.invalid/x|file:///etc/passwd", "relative.mp4"} {
+		if _, err := l.Decrypt(context.Background(), input, "", strings.Repeat("aa", 16), filepath.Join(t.TempDir(), "out.mp4"), 0); err == nil {
+			t.Errorf("unsafe source %q was accepted", input)
+		}
+	}
+	if _, err := l.Decrypt(context.Background(), "https://media.invalid/video.mp4", "file:///etc/passwd", strings.Repeat("aa", 16), filepath.Join(t.TempDir(), "out.mp4"), 0); err == nil {
+		t.Fatal("unsafe audio source was accepted")
+	}
+}
+
 func TestDecryptWithoutFFmpeg(t *testing.T) {
 	l := &Launcher{
 		Out: io.Discard, Err: io.Discard,

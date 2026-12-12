@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -290,9 +292,17 @@ func mergePlaybackModels(primary, alternate *model.Playback) *model.Playback {
 	if alternate == nil {
 		return primary
 	}
+	// A model-level content key is only meaningful for the exact encrypted
+	// representations it came with. Never mix clear/encrypted responses or
+	// combine streams whose key material cannot be proven identical.
+	if primary.Protected != alternate.Protected {
+		return primary
+	}
+	if primary.Protected && (primary.KeyMaterial == "" || alternate.KeyMaterial == "" || primary.KeyMaterial != alternate.KeyMaterial) {
+		return primary
+	}
 	merged := *primary
 	merged.Streams = append([]model.Stream(nil), primary.Streams...)
-	keyChanged := false
 	for _, candidate := range alternate.Streams {
 		key := playbackStreamKey(candidate)
 		match := -1
@@ -304,19 +314,13 @@ func mergePlaybackModels(primary, alternate *model.Playback) *model.Playback {
 		}
 		if match < 0 {
 			merged.Streams = append(merged.Streams, candidate)
-			if candidate.Protected {
-				keyChanged = true
-			}
 			continue
 		}
 		if playbackCodecRank(candidate.Codec) < playbackCodecRank(merged.Streams[match].Codec) {
 			merged.Streams[match] = candidate
-			if candidate.Protected {
-				keyChanged = true
-			}
 		}
 	}
-	if alternate.KeyMaterial != "" && (merged.KeyMaterial == "" || keyChanged) {
+	if merged.KeyMaterial == "" {
 		merged.KeyMaterial = alternate.KeyMaterial
 	}
 	if merged.VideoID == "" {
@@ -390,7 +394,9 @@ func (c *Client) resolvePlaybackV5Route(ctx context.Context, p *DeviceProfile, p
 		headers = anonymousHeaders(c, p, ticket, headers)
 		headers["User-Agent"] = protocol.PlaybackUserAgent(c.deviceOf(p))
 		headers["Accept"] = "application/json; charset=utf-8,application/x-protobuf"
-		headers["x-ss-req-ticket"] = fmt.Sprint(ticket)
+		// The signer may advance _rticket while searching for a valid branch.
+		// The unsigned header must match the exact ticket embedded in the signed query.
+		headers["x-ss-req-ticket"] = fmt.Sprint(playbackTicketFromQuery(query, ticket))
 		headers["sdk-version"] = "2"
 		headers["passport-sdk-version"] = "5051452"
 		headers["x-vc-bdturing-sdk-version"] = "4.0.3.cn"
@@ -525,4 +531,20 @@ func ContentKey(pb *model.Playback) (model.ContentKey, error) {
 		return model.ContentKey{}, fmt.Errorf("%w: %v", ErrDRMProtected, err)
 	}
 	return model.ContentKey{Hex: k.Hex, Version: k.Version}, nil
+}
+
+func playbackTicketFromQuery(query string, fallback int64) int64 {
+	values, err := url.ParseQuery(query)
+	if err != nil {
+		return fallback
+	}
+	value := values.Get("_rticket")
+	if value == "" {
+		return fallback
+	}
+	parsed, err := strconv.ParseInt(value, 10, 64)
+	if err != nil {
+		return fallback
+	}
+	return parsed
 }

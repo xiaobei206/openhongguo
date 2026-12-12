@@ -1,8 +1,13 @@
-# Extended binding checks are intentionally manual.
-# Set mobile_platforms=true when Android emulator and macOS/iOS validation is needed.
+# Extended binding checks run on pull requests; mobile integration suites can be enabled manually.
 name: full validation
 
 on:
+  pull_request:
+    paths:
+      - "**.go"
+      - "bindings/**"
+      - "signer/**"
+      - ".github/workflows/full-ci.yml"
   workflow_dispatch:
     inputs:
       mobile_platforms:
@@ -15,8 +20,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: full-validation-${{ github.ref }}
-  cancel-in-progress: false
+  # A newer commit supersedes a running validation; do not leave the latest PR head queued behind stale builds.
+  # Isolate each commit so a stale macOS/Xcode build cannot queue the current PR head.
+  group: full-validation-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: true
 
 env:
   GOMOBILE_VERSION: v0.0.0-20261011034528-197770444867
@@ -57,6 +64,155 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: npm test
+
+  react-native-ios:
+    if: ${{ github.event_name == 'pull_request' || inputs.mobile_platforms }}
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: bindings/mobile/core/go.mod
+          cache-dependency-path: bindings/mobile/core/go.sum
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Install gomobile
+        run: |
+          go install golang.org/x/mobile/cmd/gomobile@$GOMOBILE_VERSION golang.org/x/mobile/cmd/gobind@$GOMOBILE_VERSION
+          gomobile init
+      - name: Build iOS Go framework for React Native
+        run: bindings/mobile/build.sh react-native-ios
+      - name: Run JavaScript tests
+        working-directory: bindings/react-native
+        run: npm ci && npm test
+      - name: Pack the React Native npm package for an actual consumer install
+        id: pack-rn-module
+        working-directory: bindings/react-native
+        run: |
+          package_file="$(npm pack --pack-destination "$RUNNER_TEMP" --silent)"
+          test -f "$RUNNER_TEMP/$package_file"
+          echo "tarball=$RUNNER_TEMP/$package_file" >> "$GITHUB_OUTPUT"
+      - name: Install iOS dependency versions compatible with the iOS 15.1 minimum
+        run: |
+          deps="$RUNNER_TEMP/openhongguo-ios-deps"
+          mkdir -p "$deps"
+          cat > "$deps/package.json" <<'JSON'
+          {"private":true,"name":"openhongguo-ios-deps","version":"1.0.0"}
+          JSON
+          npm install --prefix "$deps" --legacy-peer-deps expo-modules-core@3.0.30 react-native@0.81.5
+          test -f "$deps/node_modules/expo-modules-core/package.json"
+          test -f "$deps/node_modules/react-native/package.json"
+      - name: Compile the React Native iOS Expo module
+        run: |
+          host="$RUNNER_TEMP/openhongguo-rn-host"
+          mkdir -p "$host"
+          cat > "$host/package.json" <<JSON
+          {
+            "private": true,
+            "name": "openhongguo-rn-host",
+            "version": "1.0.0",
+            "main": "index.js",
+            "dependencies": {
+              "expo": "54.0.30",
+              "expo-modules-core": "3.0.30",
+              "react": "19.1.0",
+              "react-native": "0.81.5",
+              "react-native-openhongguo": "file:${{ steps.pack-rn-module.outputs.tarball }}"
+            }
+          }
+          JSON
+          cat > "$host/app.json" <<'JSON'
+          {
+            "expo": {
+              "name": "OpenhongguoRNHost",
+              "slug": "openhongguo-rn-host",
+              "version": "1.0.0",
+              "newArchEnabled": true,
+              "ios": { "bundleIdentifier": "dev.openhongguo.rnhost" }
+            }
+          }
+          JSON
+          cat > "$host/index.js" <<'JS'
+          import { registerRootComponent } from 'expo';
+          import React from 'react';
+          import { Text, View } from 'react-native';
+
+          function App() {
+            return React.createElement(
+              View,
+              null,
+              React.createElement(Text, null, 'Openhongguo React Native CI host')
+            );
+          }
+
+          registerRootComponent(App);
+          JS
+          npm install --prefix "$host" --legacy-peer-deps
+          cd "$host"
+          npx expo prebuild --platform ios --no-install
+          cd ios
+          pod install --repo-update
+          grep -q 'OpenhongguoReactNative' Podfile.lock
+          xcodebuild \
+            -workspace OpenhongguoRNHost.xcworkspace \
+            -scheme OpenhongguoRNHost \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            ARCHS=x86_64 ONLY_ACTIVE_ARCH=YES \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+  android-bindings:
+    if: ${{ github.event_name == 'pull_request' || inputs.mobile_platforms }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: bindings/mobile/core/go.mod
+          cache-dependency-path: bindings/mobile/core/go.sum
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - name: Install gomobile
+        run: |
+          go install golang.org/x/mobile/cmd/gomobile@$GOMOBILE_VERSION golang.org/x/mobile/cmd/gobind@$GOMOBILE_VERSION
+          gomobile init
+      - name: Build and test the Kotlin client AAR
+        run: bindings/mobile/build.sh android
+      - name: Build Go core into the Flutter Android plugin
+        run: bindings/mobile/build.sh flutter
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          cache: true
+      - name: Build Flutter host app against the local plugin
+        run: |
+          host="$RUNNER_TEMP/openhongguo-flutter-host"
+          flutter create --platforms=android --empty --project-name=openhongguo_ci "$host"
+          python3 - "$GITHUB_WORKSPACE/bindings/flutter" "$host/pubspec.yaml" <<'PY'
+          import pathlib, sys
+          package_path = pathlib.Path(sys.argv[1]).resolve().as_posix()
+          pubspec = pathlib.Path(sys.argv[2])
+          lines = pubspec.read_text().splitlines()
+          try:
+              flutter_index = lines.index("  flutter:")
+          except ValueError:
+              raise SystemExit("generated Flutter host pubspec has no Flutter dependency")
+          if flutter_index + 1 >= len(lines) or lines[flutter_index + 1].strip() != "sdk: flutter":
+              raise SystemExit("generated Flutter host pubspec has an unexpected Flutter dependency")
+          lines[flutter_index + 2:flutter_index + 2] = ["  openhongguo:", "    path: " + package_path]
+          pubspec.write_text("\n".join(lines) + "\n")
+          PY
+          cd "$host"
+          flutter pub get
+          flutter build apk --debug
 
   flutter:
     runs-on: ubuntu-latest

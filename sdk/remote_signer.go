@@ -31,6 +31,12 @@ func newRemoteSigner(next Transport, endpoint, token string) *remoteSigner {
 func (t *remoteSigner) Do(ctx context.Context, req *Request) (*Response, error) {
 	if req != nil && hasHeader(req.Headers, "x-medusa") {
 		if err := t.sign(ctx, req); err != nil {
+			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+				return nil, err
+			}
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return nil, ctxErr
+			}
 			return nil, fmt.Errorf("%w: %v", ErrSignerUnavailable, err)
 		}
 	}
@@ -62,8 +68,11 @@ func (t *remoteSigner) sign(ctx context.Context, req *Request) error {
 		Method: "POST", URL: t.endpoint + "/feature-hash", Headers: headers, Body: payload.Bytes(),
 	})
 	if err != nil {
-		if ctx.Err() != nil {
-			return ctx.Err()
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			return err
+		}
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return ctxErr
 		}
 		return fmt.Errorf("openhongguo-signer: %v", err)
 	}

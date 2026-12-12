@@ -153,6 +153,34 @@ func TestSeriesDetailV5RetriesPrimaryBeforeBackup(t *testing.T) {
 	assertSeriesV5Request(t, transport.requests[1], protocol.PathSeries, body, device)
 }
 
+func TestMergePlaybackModelsNeverMixProtectionOrKeyMaterial(t *testing.T) {
+	primary := &model.Playback{
+		Protected: true, KeyMaterial: "key-a",
+		Streams: []model.Stream{{URL: "https://media.invalid/a.mp4", Protected: true}},
+	}
+	otherKey := &model.Playback{
+		Protected: true, KeyMaterial: "key-b",
+		Streams: []model.Stream{{URL: "https://media.invalid/b.mp4", Protected: true}},
+	}
+	if got := mergePlaybackModels(primary, otherKey); got != primary || len(got.Streams) != 1 {
+		t.Fatalf("different protected keys were merged: %+v", got)
+	}
+	clear := &model.Playback{
+		Protected: false,
+		Streams:   []model.Stream{{URL: "https://media.invalid/clear.mp4", Protected: false}},
+	}
+	if got := mergePlaybackModels(primary, clear); got != primary || len(got.Streams) != 1 {
+		t.Fatalf("clear and protected models were merged: %+v", got)
+	}
+	sameKey := &model.Playback{
+		Protected: true, KeyMaterial: "key-a",
+		Streams: []model.Stream{{URL: "https://media.invalid/b.mp4", Protected: true}},
+	}
+	if got := mergePlaybackModels(primary, sameKey); len(got.Streams) != 2 || got.KeyMaterial != "key-a" || !got.Protected {
+		t.Fatalf("matching protected models did not merge safely: %+v", got)
+	}
+}
+
 func TestSeriesBatchDetailUsesV5WithRawJSONBody(t *testing.T) {
 	response := []byte(`{"code":0,"data":{}}`)
 	transport := &seriesDetailTestTransport{
@@ -864,6 +892,13 @@ func TestPlaybackDynamicRouteUsesV5SignerAndDedicatedEndpoint(t *testing.T) {
 	}
 	if req.Method != "POST" || u.Path != protocol.PathPlaybackDynamic {
 		t.Fatalf("request = %s %s", req.Method, u.Path)
+	}
+	query, err := url.ParseQuery(u.RawQuery)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := req.Headers["x-ss-req-ticket"], query.Get("_rticket"); got != want || want == "" {
+		t.Fatalf("x-ss-req-ticket header = %q, signed _rticket = %q", got, want)
 	}
 	if !bytes.Equal(req.Body, body) {
 		t.Fatal("Dynamic request body changed after signing")

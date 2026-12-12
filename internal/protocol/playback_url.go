@@ -41,9 +41,9 @@ func playbackURL(value, seed string) (string, error) {
 		}
 		plaintext := make([]byte, len(raw)-4)
 		cipher.NewCBCDecrypter(block, key[16:32]).CryptBlocks(plaintext, raw[4:])
-		padding := int(plaintext[len(plaintext)-1])
-		if padding > 0 && padding <= aes.BlockSize {
-			plaintext = plaintext[:len(plaintext)-padding]
+		plaintext, err = stripPKCS7(plaintext)
+		if err != nil {
+			return "", err
 		}
 		raw = plaintext
 	}
@@ -57,4 +57,21 @@ func playbackURL(value, seed string) (string, error) {
 func decodePlaybackBase64(value string) ([]byte, error) {
 	value = strings.NewReplacer("+", "-", "/", "_").Replace(strings.TrimSpace(value))
 	return base64.RawURLEncoding.DecodeString(strings.TrimRight(value, "="))
+}
+
+// stripPKCS7 validates and removes a complete PKCS#7 padding block.
+func stripPKCS7(plaintext []byte) ([]byte, error) {
+	if len(plaintext) == 0 {
+		return nil, fmt.Errorf("playback URL has invalid PKCS#7 padding")
+	}
+	padding := int(plaintext[len(plaintext)-1])
+	if padding == 0 || padding > aes.BlockSize || padding > len(plaintext) {
+		return nil, fmt.Errorf("playback URL has invalid PKCS#7 padding")
+	}
+	for _, b := range plaintext[len(plaintext)-padding:] {
+		if int(b) != padding {
+			return nil, fmt.Errorf("playback URL has invalid PKCS#7 padding")
+		}
+	}
+	return plaintext[:len(plaintext)-padding], nil
 }

@@ -251,7 +251,9 @@ class OpenhongguoClient internal constructor(private val engine: Engine) {
         val a = JSONArray()
         for (arg in args) a.put(arg ?: JSONObject.NULL)
         val out = suspendCancellableCoroutine { cont ->
-            val cancel = engine.start(method, a.toString()) { cont.resume(it) }
+            val cancel = engine.start(method, a.toString()) {
+                if (cont.isActive) cont.resume(it)
+            }
             cont.invokeOnCancellation { cancel() }
         }
         val env = JSONObject(out)

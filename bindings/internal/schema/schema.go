@@ -267,6 +267,10 @@ func convert(d decl, query bool) Type {
 
 func fieldKey(name string, tag *ast.BasicLit, query bool) (key string, optional, skip bool) {
 	if query || tag == nil {
+		// Keep acronym suffixes consistent with generated public bindings:
+		// FilterIDs -> filterIds, UserID -> userId.
+		name = strings.ReplaceAll(name, "IDs", "Ids")
+		name = strings.ReplaceAll(name, "ID", "Id")
 		r := []rune(name)
 		r[0] = unicode.ToLower(r[0])
 		return string(r), true, false

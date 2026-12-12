@@ -252,6 +252,12 @@ func (c *Client) doOnce(ctx context.Context, method, rawURL string, headers map[
 	}
 	resp, err := c.transport.Do(ctx, req)
 	if err != nil {
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			return nil, nil, err
+		}
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return nil, nil, ctxErr
+		}
 		if c.logger != nil && playback {
 			c.logger.Printf("playback transport_error method=%s url=%s duration_ms=%d error_type=%T",
 				method, protocol.RedactedURL(req.URL), time.Since(started).Milliseconds(), err)
@@ -450,7 +456,15 @@ func decodeBody(resp *Response) ([]byte, error) {
 	default:
 		return nil, fmt.Errorf("%w: unsupported content encoding", ErrTransport)
 	}
-	return io.ReadAll(io.LimitReader(r, 8<<20))
+	const maxDecodedResponseBody = 8 << 20
+	body, err := io.ReadAll(io.LimitReader(r, maxDecodedResponseBody+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(body) > maxDecodedResponseBody {
+		return nil, fmt.Errorf("%w: decoded response body exceeds %d bytes", ErrTransport, maxDecodedResponseBody)
+	}
+	return body, nil
 }
 
 func refuseCredentialHeaders(headers map[string]string) error {
@@ -628,23 +642,40 @@ func (c *Client) ensureDeviceHeartbeat(ctx context.Context, p *DeviceProfile) {
 	if c == nil || p == nil || !guestReady(p) || c.transport == nil {
 		return
 	}
-	now := c.clock()
-	nowMs := now.UnixMilli()
+	// Preserve the caller's profile pointer; p may later be rebound to a locked snapshot.
+	target := p
 	const heartbeatInterval = int64((6 * time.Hour) / time.Millisecond)
 	const retryInterval = int64((30 * time.Minute) / time.Millisecond)
-	due := p.KlinkEGDI == "" || p.LastDeviceHeartbeatAt <= 0 ||
-		nowMs-p.LastDeviceHeartbeatAt >= heartbeatInterval
-	if !due {
+
+	// Reload and reserve the attempt under guestMu. This serializes heartbeat
+	// scheduling with ResetDevice without holding the lock during network I/O.
+	c.guestMu.Lock()
+	current, err := c.profileStore.Load(ctx)
+	if err != nil || !sameProfileIdentity(current, p) {
+		c.guestMu.Unlock()
 		return
 	}
-	if p.LastDeviceHeartbeatAttemptAt > 0 &&
-		(nowMs < p.LastDeviceHeartbeatAttemptAt || nowMs-p.LastDeviceHeartbeatAttemptAt < retryInterval) {
+	current = cloneDeviceProfile(current)
+	now := c.clock()
+	nowMs := now.UnixMilli()
+	due := current.KlinkEGDI == "" || current.LastDeviceHeartbeatAt <= 0 ||
+		nowMs-current.LastDeviceHeartbeatAt >= heartbeatInterval
+	if !due || (current.LastDeviceHeartbeatAttemptAt > 0 &&
+		(nowMs < current.LastDeviceHeartbeatAttemptAt || nowMs-current.LastDeviceHeartbeatAttemptAt < retryInterval)) {
+		c.guestMu.Unlock()
 		return
 	}
-	p.LastDeviceHeartbeatAttemptAt = nowMs
-	if err := c.profileStore.Save(ctx, p); err != nil && c.logger != nil {
-		c.logger.Printf("playback device heartbeat attempt timestamp save failed: error_type=%T", err)
+	current.LastDeviceHeartbeatAttemptAt = nowMs
+	if err := c.profileStore.Save(ctx, current); err != nil {
+		c.guestMu.Unlock()
+		if c.logger != nil {
+			c.logger.Printf("playback device heartbeat attempt timestamp save failed: error_type=%T", err)
+		}
+		return
 	}
+	p = current
+	c.guestMu.Unlock()
+
 	identity := protocol.RegisterIdentity{
 		CDID: p.CDID, OpenUDID: p.OpenUDID, ClientUDID: p.ClientUDID,
 		OAID: p.OAID, ReqID: p.ReqID, Device: c.deviceOf(p),
@@ -689,19 +720,37 @@ func (c *Client) ensureDeviceHeartbeat(ctx context.Context, p *DeviceProfile) {
 		}
 		return
 	}
-	if registered.KlinkEGDI != "" {
-		p.KlinkEGDI = registered.KlinkEGDI
+	if ctx.Err() != nil {
+		return
 	}
-	applyGuestCookies(p, cookies)
-	p.LastDeviceHeartbeatAt = nowMs
-	if err := c.profileStore.Save(ctx, p); err != nil {
+
+	// The profile may have been reset during the request. Re-read and validate
+	// under guestMu before saving any new EGDI, cookies, or timestamps.
+	c.guestMu.Lock()
+	defer c.guestMu.Unlock()
+	latest, err := c.profileStore.Load(ctx)
+	if err != nil || !sameProfileIdentity(latest, p) {
+		if c.logger != nil {
+			c.logger.Printf("playback device heartbeat result discarded: profile identity changed")
+		}
+		return
+	}
+	latest = cloneDeviceProfile(latest)
+	if registered.KlinkEGDI != "" {
+		latest.KlinkEGDI = registered.KlinkEGDI
+	}
+	applyGuestCookies(latest, cookies)
+	latest.LastDeviceHeartbeatAt = c.clock().UnixMilli()
+	latest.LastDeviceHeartbeatAttemptAt = p.LastDeviceHeartbeatAttemptAt
+	if err := c.profileStore.Save(ctx, latest); err != nil {
 		if c.logger != nil {
 			c.logger.Printf("playback device heartbeat profile save failed: error_type=%T", err)
 		}
 		return
 	}
+	*target = *latest
 	if c.logger != nil {
-		c.logger.Printf("playback device heartbeat accepted: egdi_present=%t", p.KlinkEGDI != "")
+		c.logger.Printf("playback device heartbeat accepted: egdi_present=%t", latest.KlinkEGDI != "")
 	}
 }
 

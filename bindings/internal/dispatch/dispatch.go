@@ -294,10 +294,14 @@ var ErrorCodes = []ErrorCode{
 // 不对应任何哨兵错误时，code 是 "UNKNOWN"。
 func Error(err error) map[string]any {
 	code := "UNKNOWN"
-	for _, e := range ErrorCodes {
-		if errors.Is(err, e.Err) {
-			code = e.Code
-			break
+	if errors.Is(err, context.DeadlineExceeded) {
+		code = "CANCELLED"
+	} else {
+		for _, e := range ErrorCodes {
+			if errors.Is(err, e.Err) {
+				code = e.Code
+				break
+			}
 		}
 	}
 	return map[string]any{

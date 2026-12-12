@@ -1,6 +1,7 @@
 package protocol
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -8,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/beilunyang/openhongguo/sdk/model"
 )
@@ -19,6 +21,140 @@ func fixture(t *testing.T, name string) []byte {
 		t.Fatal(err)
 	}
 	return b
+}
+
+func TestStripPKCS7ValidatesEveryPaddingByte(t *testing.T) {
+	validInput := append([]byte("url"), bytes.Repeat([]byte{13}, 13)...)
+	valid, err := stripPKCS7(validInput)
+	if err != nil || string(valid) != "url" {
+		t.Fatalf("valid padding = %q, err=%v", valid, err)
+	}
+	for _, invalid := range [][]byte{
+		{},
+		{'x', 0},
+		{'x', 2, 3},
+		{'x', 17},
+	} {
+		if _, err := stripPKCS7(invalid); err == nil {
+			t.Errorf("invalid padding %v was accepted", invalid)
+		}
+	}
+}
+
+func TestParsePlaybackUsesKeyFromRetainedCompatibleStream(t *testing.T) {
+	const episodeID = "7100000000000888"
+	videoModel, err := json.Marshal(map[string]any{
+		"video_id": "key-alignment-video",
+		"video_list": []any{
+			map[string]any{
+				"main_url":   "https://media.invalid/bytevc2.mp4",
+				"video_meta": map[string]any{"codec_type": "bytevc2", "definition": "1080p"},
+				"spade_a":    "discarded-bytevc2-key",
+			},
+			map[string]any{
+				"main_url":   "https://media.invalid/h264.mp4",
+				"video_meta": map[string]any{"codec_type": "h264", "definition": "720p"},
+				"spade_a":    "retained-h264-key",
+			},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(map[string]any{
+		"code": 0,
+		"data": map[string]any{"1004": map[string]any{
+			episodeID: map[string]any{"video_model": string(videoModel)},
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := ParsePlayback(raw, episodeID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Streams) != 1 || got.Streams[0].Codec != "h264" || got.KeyMaterial != "retained-h264-key" {
+		t.Fatalf("playback key was not kept with filtered stream: %+v", got)
+	}
+}
+
+func TestParsePlaybackRejectsInconsistentProtectedKeys(t *testing.T) {
+	const episodeID = "7100000000000889"
+	videoModel, err := json.Marshal(map[string]any{
+		"video_id": "inconsistent-key-video",
+		"video_list": []any{
+			map[string]any{
+				"main_url":   "https://media.invalid/a.mp4",
+				"video_meta": map[string]any{"codec_type": "h264", "definition": "720p"},
+				"spade_a":    "key-a",
+			},
+			map[string]any{
+				"main_url":   "https://media.invalid/b.mp4",
+				"video_meta": map[string]any{"codec_type": "h265", "definition": "1080p"},
+				"spade_a":    "key-b",
+			},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(map[string]any{
+		"code": 0,
+		"data": map[string]any{"1004": map[string]any{
+			episodeID: map[string]any{"video_model": string(videoModel)},
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ParsePlayback(raw, episodeID); err == nil {
+		t.Fatal("playback model with inconsistent protected keys was accepted")
+	}
+}
+
+func TestParsePlaybackRejectsMixedProtectedAndClearStreams(t *testing.T) {
+	const episodeID = "7100000000000890"
+	videoModel, err := json.Marshal(map[string]any{
+		"video_id": "mixed-protection-video",
+		"video_list": []any{
+			map[string]any{
+				"main_url":   "https://media.invalid/protected.mp4",
+				"video_meta": map[string]any{"codec_type": "h264", "definition": "720p"},
+				"spade_a":    "key-a",
+			},
+			map[string]any{
+				"main_url":   "https://media.invalid/clear.mp4",
+				"video_meta": map[string]any{"codec_type": "h265", "definition": "1080p"},
+			},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(map[string]any{
+		"code": 0,
+		"data": map[string]any{"1004": map[string]any{
+			episodeID: map[string]any{"video_model": string(videoModel)},
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ParsePlayback(raw, episodeID); err == nil {
+		t.Fatal("mixed protected and clear renditions were accepted")
+	}
+}
+
+func TestOneLineTextTruncatesAtUTF8RuneBoundary(t *testing.T) {
+	input := strings.Repeat("a", 2) + strings.Repeat("中", 130)
+	got := oneLineText(input)
+	if !utf8.ValidString(got) {
+		t.Fatalf("oneLineText returned invalid UTF-8: %q", got)
+	}
+	if len(got) > 120 {
+		t.Fatalf("oneLineText byte length = %d, want at most 120", len(got))
+	}
 }
 
 func TestParseDiscoverSurfacesIDsAndTitles(t *testing.T) {

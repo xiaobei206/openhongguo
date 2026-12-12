@@ -339,7 +339,7 @@ func (p *Pager) Seen() int { return len(p.seen) }
 
 // Suggest 返回某个前缀的搜索联想词，保留原有只返回联想词的 API。
 func (c *Client) Suggest(ctx context.Context, prefix string) ([]model.Suggestion, error) {
-	result, err := c.suggestApp(ctx, prefix)
+	result, err := c.suggestApp(ctx, prefix, false)
 	if err != nil {
 		return nil, err
 	}
