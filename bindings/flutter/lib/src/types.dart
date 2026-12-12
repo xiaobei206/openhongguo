@@ -1901,17 +1901,17 @@ class DiscoverOptions {
   final String? channel;
   /// FilterIDs are previously shown series IDs to exclude from later feed pages.
   /// IDs are normalized to numeric, unique values and capped at 60.
-  final List<String>? filterIDs;
+  final List<String>? filterIds;
 
-  const DiscoverOptions({this.cursor, this.channel, this.filterIDs});
+  const DiscoverOptions({this.cursor, this.channel, this.filterIds});
 
-  DiscoverOptions copyWith({String? cursor, String? channel, List<String>? filterIDs}) =>
-      DiscoverOptions(cursor: cursor ?? this.cursor, channel: channel ?? this.channel, filterIDs: filterIDs ?? this.filterIDs);
+  DiscoverOptions copyWith({String? cursor, String? channel, List<String>? filterIds}) =>
+      DiscoverOptions(cursor: cursor ?? this.cursor, channel: channel ?? this.channel, filterIds: filterIds ?? this.filterIds);
 
   Map<String, dynamic> toJson() => {
         if (cursor != null) 'cursor': cursor!,
         if (channel != null) 'channel': channel!,
-        if (filterIDs != null) 'filterIDs': filterIDs!,
+        if (filterIds != null) 'filterIds': filterIds!,
       };
 }
 
