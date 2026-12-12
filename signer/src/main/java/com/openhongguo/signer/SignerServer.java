@@ -12,6 +12,7 @@ import java.util.Map;
 public class SignerServer {
 
     static final String SERVICE = "openhongguo-signer";
+    private static final int MAX_REQUEST_BYTES = 1 << 20;
 
     private static MetasecEmulator emu;
     /**
@@ -57,18 +58,22 @@ public class SignerServer {
         for (int i = 0; i < args.length; i++) {
             switch (args[i]) {
                 case "--port":
-                    port = Integer.parseInt(args[++i]);
+                    port = Integer.parseInt(requireOptionValue(args, ++i, "--port"));
                     break;
                 case "--host":
-                    host = args[++i];
+                    host = requireOptionValue(args, ++i, "--host");
                     break;
                 case "--so":
-                    soPath = args[++i];
+                    soPath = requireOptionValue(args, ++i, "--so");
                     break;
                 case "--config":
-                    configPath = args[++i];
+                    configPath = requireOptionValue(args, ++i, "--config");
                     break;
             }
+        }
+
+        if (port < 1 || port > 65535) {
+            throw new IllegalArgumentException("port must be between 1 and 65535");
         }
 
         File soFile;
@@ -116,6 +121,13 @@ public class SignerServer {
         Thread.currentThread().join();
     }
 
+    private static String requireOptionValue(String[] args, int index, String option) {
+        if (index < 0 || index >= args.length || args[index] == null || args[index].isEmpty()) {
+            throw new IllegalArgumentException(option + " requires a value");
+        }
+        return args[index];
+    }
+
     private static String readResource(String path) throws IOException {
         try (InputStream is = SignerServer.class.getResourceAsStream(path)) {
             if (is == null) {
@@ -133,14 +145,13 @@ public class SignerServer {
         }
         File tmp = File.createTempFile("libmetasec_ml", ".so");
         tmp.deleteOnExit();
-        try (OutputStream os = new FileOutputStream(tmp)) {
+        try (InputStream source = is; OutputStream os = new FileOutputStream(tmp)) {
             byte[] buf = new byte[8192];
             int n;
-            while ((n = is.read(buf)) != -1) {
+            while ((n = source.read(buf)) != -1) {
                 os.write(buf, 0, n);
             }
         }
-        is.close();
         return tmp;
     }
 
@@ -168,20 +179,33 @@ public class SignerServer {
                 sendError(exchange, 401, "unauthorized");
                 return;
             }
-            String reqBody = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
-            String url = extractJsonString(reqBody, "url");
-            String bodyHex = extractJsonString(reqBody, "body_hex");
+            String reqBody;
+            try {
+                reqBody = new String(readLimited(exchange.getRequestBody(), MAX_REQUEST_BYTES), StandardCharsets.UTF_8);
+            } catch (PayloadTooLargeException tooLarge) {
+                sendError(exchange, 413, "request body too large");
+                return;
+            }
 
+            String url;
+            String bodyHex;
             byte[] body = null;
-            if (bodyHex != null && !bodyHex.isEmpty()) {
-                body = hexToBytes(bodyHex);
+            try {
+                url = extractJsonString(reqBody, "url");
+                bodyHex = extractJsonString(reqBody, "body_hex");
+                if (bodyHex != null && !bodyHex.isEmpty()) {
+                    body = hexToBytes(bodyHex);
+                }
+            } catch (IllegalArgumentException malformed) {
+                sendError(exchange, 400, "invalid JSON string or body_hex");
+                return;
+            }
+            if (url == null || url.isBlank()) {
+                sendError(exchange, 400, "url is required");
+                return;
             }
 
             try {
-                if (url == null || url.isEmpty()) {
-                    sendError(exchange, 400, "url is required");
-                    return;
-                }
                 Map<String, String> headers;
                 // One emulator, one CPU context: sign one request at a time.
                 synchronized (SignerServer.class) {
@@ -214,8 +238,9 @@ public class SignerServer {
                 sb.append("}}");
                 sendJson(exchange, 200, sb.toString());
             } catch (Exception e) {
-                e.printStackTrace();
-                sendError(exchange, 500, "internal error: " + e.getMessage());
+                // Exception messages may include user-supplied URLs or request data.
+                System.err.println("[openhongguo-signer] request failed: " + e.getClass().getSimpleName());
+                sendError(exchange, 500, "internal error");
             }
         }
     }
@@ -236,7 +261,7 @@ public class SignerServer {
         idx = json.indexOf(":", idx + pattern.length());
         if (idx < 0) return null;
         idx++;
-        while (idx < json.length() && json.charAt(idx) == ' ') idx++;
+        while (idx < json.length() && Character.isWhitespace(json.charAt(idx))) idx++;
         if (idx >= json.length()) return null;
         if (json.charAt(idx) == 'n') return null;
         if (json.charAt(idx) != '"') return null;
@@ -244,23 +269,31 @@ public class SignerServer {
         StringBuilder sb = new StringBuilder();
         while (idx < json.length() && json.charAt(idx) != '"') {
             char c = json.charAt(idx);
-            if (c == '\\' && idx + 1 < json.length()) {
+            if (c == '\\') {
+                if (idx + 1 >= json.length()) throw new IllegalArgumentException("truncated JSON escape");
                 char e = json.charAt(++idx);
                 switch (e) {
+                    case '"': sb.append('"'); break;
+                    case '\\': sb.append('\\'); break;
+                    case '/': sb.append('/'); break;
                     case 'n': sb.append('\n'); break;
                     case 't': sb.append('\t'); break;
                     case 'r': sb.append('\r'); break;
                     case 'b': sb.append('\b'); break;
                     case 'f': sb.append('\f'); break;
                     case 'u':
-                        if (idx + 4 < json.length()) {
+                        if (idx + 4 >= json.length()) throw new IllegalArgumentException("truncated JSON unicode escape");
+                        try {
                             sb.append((char) Integer.parseInt(json.substring(idx + 1, idx + 5), 16));
-                            idx += 4;
+                        } catch (NumberFormatException badHex) {
+                            throw new IllegalArgumentException("invalid JSON unicode escape");
                         }
+                        idx += 4;
                         break;
-                    default: sb.append(e);
+                    default: throw new IllegalArgumentException("invalid JSON escape");
                 }
             } else {
+                if (c < 0x20) throw new IllegalArgumentException("unescaped JSON control character");
                 sb.append(c);
             }
             idx++;
@@ -270,17 +303,53 @@ public class SignerServer {
 
     private static byte[] hexToBytes(String hex) {
         int len = hex.length();
+        if ((len & 1) != 0) throw new IllegalArgumentException("odd-length hexadecimal input");
         byte[] data = new byte[len / 2];
         for (int i = 0; i < len; i += 2) {
-            data[i / 2] = (byte) ((Character.digit(hex.charAt(i), 16) << 4)
-                    + Character.digit(hex.charAt(i + 1), 16));
+            int high = Character.digit(hex.charAt(i), 16);
+            int low = Character.digit(hex.charAt(i + 1), 16);
+            if (high < 0 || low < 0) throw new IllegalArgumentException("invalid hexadecimal input");
+            data[i / 2] = (byte) ((high << 4) | low);
         }
         return data;
     }
 
+    private static byte[] readLimited(InputStream source, int limit) throws IOException {
+        try (InputStream input = source; ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[8192];
+            int total = 0;
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                total += count;
+                if (total > limit) throw new PayloadTooLargeException();
+                out.write(buffer, 0, count);
+            }
+            return out.toByteArray();
+        }
+    }
+
+    private static final class PayloadTooLargeException extends IOException {
+        private static final long serialVersionUID = 1L;
+    }
+
     private static String escapeJson(String s) {
         if (s == null) return "null";
-        return s.replace("\\", "\\\\").replace("\"", "\\\"")
-                .replace("\n", "\\n").replace("\r", "\\r");
+        StringBuilder out = new StringBuilder(s.length() + 16);
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            switch (c) {
+                case '"': out.append("\\\""); break;
+                case '\\': out.append("\\\\"); break;
+                case '\b': out.append("\\b"); break;
+                case '\f': out.append("\\f"); break;
+                case '\n': out.append("\\n"); break;
+                case '\r': out.append("\\r"); break;
+                case '\t': out.append("\\t"); break;
+                default:
+                    if (c < 0x20) out.append(String.format("\\u%04x", (int) c));
+                    else out.append(c);
+            }
+        }
+        return out.toString();
     }
 }
