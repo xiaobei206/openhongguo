@@ -865,8 +865,8 @@ public class MetasecEmulator extends AbstractJni {
                         "a(IIJLjava/lang/String;Ljava/lang/Object;)Ljava/lang/Object;",
                         0x2000006, 0, sdkHandle, urlObj, bodyObj);
             } catch (Exception e) {
-                System.out.println("[openhongguo-signer] getFeatureHash exception: " + e.getMessage());
-                e.printStackTrace();
+                // Exception messages may echo the signed URL or request values.
+                System.err.println("[openhongguo-signer] getFeatureHash failed: " + e.getClass().getSimpleName());
                 return new HashMap<String, String>();
             } finally {
                 watchdog.interrupt();
