@@ -46,6 +46,12 @@ func playbackEntry(raw []byte, episodeID string) (map[string]json.RawMessage, er
 			return nil, err
 		}
 		entry = grouped
+	} else if group, ok := entry["1"]; ok {
+		var grouped map[string]json.RawMessage
+		if err := json.Unmarshal(group, &grouped); err != nil {
+			return nil, err
+		}
+		entry = grouped
 	} else if group, ok := entry["video_model_data"]; ok {
 		var grouped map[string]json.RawMessage
 		if err := json.Unmarshal(group, &grouped); err != nil {
