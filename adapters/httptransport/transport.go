@@ -12,6 +12,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/beilunyang/openhongguo/internal/protocol"
@@ -20,8 +21,9 @@ import (
 
 // Transport 发送匿名 HTTP 请求，可以并发使用。
 type Transport struct {
-	client *http.Client
-	logger sdk.Logger
+	client   *http.Client
+	loggerMu sync.RWMutex
+	logger   sdk.Logger
 }
 
 // New 返回单个请求超时 30 秒的 Transport。
@@ -30,7 +32,11 @@ func New() *Transport {
 }
 
 // SetLogger 让每个请求的方法、脱敏后的 URL 和状态码写进 logger。
-func (t *Transport) SetLogger(logger sdk.Logger) { t.logger = logger }
+func (t *Transport) SetLogger(logger sdk.Logger) {
+	t.loggerMu.Lock()
+	t.logger = logger
+	t.loggerMu.Unlock()
+}
 
 // Do 发送 req。响应体最多读取 8 MB，保持原样，不自动解压。
 func (t *Transport) Do(ctx context.Context, req *sdk.Request) (*sdk.Response, error) {
@@ -58,12 +64,19 @@ func (t *Transport) Do(ctx context.Context, req *sdk.Request) (*sdk.Response, er
 		return nil, err
 	}
 	defer resp.Body.Close()
-	if t.logger != nil {
-		t.logger.Printf("HTTP %s %s -> %d", method, protocol.RedactedURL(req.URL), resp.StatusCode)
+	t.loggerMu.RLock()
+	logger := t.logger
+	t.loggerMu.RUnlock()
+	if logger != nil {
+		logger.Printf("HTTP %s %s -> %d", method, protocol.RedactedURL(req.URL), resp.StatusCode)
 	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	const maxResponseBody = 8 << 20
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBody+1))
 	if err != nil {
 		return nil, err
+	}
+	if len(body) > maxResponseBody {
+		return nil, fmt.Errorf("httptransport: response body exceeds %d bytes", maxResponseBody)
 	}
 	headers := map[string]string{}
 	for k, values := range resp.Header {
@@ -86,11 +99,30 @@ func (t *Transport) Do(ctx context.Context, req *sdk.Request) (*sdk.Response, er
 // guestCookieAllowed 只放行 SDK 为匿名设备构造的 Cookie；
 // 账号 Cookie（包括 session）一律拒绝。
 func guestCookieAllowed(value string) bool {
-	lower := strings.ToLower(value)
-	if strings.Contains(lower, "session") || strings.Contains(lower, "odin_tt") {
-		return false
+	allowed := map[string]bool{
+		"passport_csrf_token": true, "passport_csrf_token_default": true,
+		"store-region": true, "store-region-src": true, "install_id": true, "ttreq": true,
 	}
-	return strings.Contains(value, "passport_csrf_token=;") &&
-		strings.Contains(value, "install_id=") &&
-		strings.Contains(value, "ttreq=")
+	seen := make(map[string]string, len(allowed))
+	for _, part := range strings.Split(value, ";") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		name, val, ok := strings.Cut(part, "=")
+		if !ok {
+			return false
+		}
+		name = strings.ToLower(strings.TrimSpace(name))
+		if !allowed[name] {
+			return false
+		}
+		if _, duplicate := seen[name]; duplicate {
+			return false
+		}
+		seen[name] = strings.TrimSpace(val)
+	}
+	return seen["passport_csrf_token"] == "" &&
+		seen["passport_csrf_token_default"] == "" &&
+		seen["install_id"] != "" && seen["ttreq"] != ""
 }
