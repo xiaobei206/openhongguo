@@ -208,7 +208,7 @@ func (c *Client) recordWebSuggestSuccess() {
 }
 
 func (c *Client) getSuggestRichCache(key string) (model.SuggestResult, bool) {
-	now := time.Now()
+	now := c.clock()
 	c.suggestRichMu.Lock()
 	defer c.suggestRichMu.Unlock()
 	entry, ok := c.suggestRichCache[key]
@@ -223,7 +223,7 @@ func (c *Client) getSuggestRichCache(key string) (model.SuggestResult, bool) {
 }
 
 func (c *Client) putSuggestRichCache(key string, value model.SuggestResult) {
-	now := time.Now()
+	now := c.clock()
 	c.suggestRichMu.Lock()
 	defer c.suggestRichMu.Unlock()
 	for k, entry := range c.suggestRichCache {
