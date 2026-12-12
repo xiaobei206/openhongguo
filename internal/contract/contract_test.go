@@ -110,6 +110,7 @@ func (f *fixtureTransport) Do(_ context.Context, req *sdk.Request) (*sdk.Respons
 		protocol.PathSearch:          "search-response.json",
 		protocol.PathSeries:          "series-response.json",
 		protocol.PathPlayback:        "clear-playback.json",
+		protocol.PathPlaybackDynamic: "dynamic-playback.json",
 		protocol.PathPlaybackV5:      "clear-playback.json",
 		protocol.PathVideoTab:        "clear-playback.json",
 		protocol.PathSuggest:         "suggest-response.json",
