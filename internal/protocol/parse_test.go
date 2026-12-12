@@ -111,6 +111,39 @@ func TestParsePlaybackRejectsInconsistentProtectedKeys(t *testing.T) {
 	}
 }
 
+func TestParsePlaybackRejectsMixedProtectedAndClearStreams(t *testing.T) {
+	const episodeID = "7100000000000890"
+	videoModel, err := json.Marshal(map[string]any{
+		"video_id": "mixed-protection-video",
+		"video_list": []any{
+			map[string]any{
+				"main_url": "https://media.invalid/protected.mp4",
+				"video_meta": map[string]any{"codec_type": "h264", "definition": "720p"},
+				"spade_a": "key-a",
+			},
+			map[string]any{
+				"main_url": "https://media.invalid/clear.mp4",
+				"video_meta": map[string]any{"codec_type": "h265", "definition": "1080p"},
+			},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(map[string]any{
+		"code": 0,
+		"data": map[string]any{"1004": map[string]any{
+			episodeID: map[string]any{"video_model": string(videoModel)},
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ParsePlayback(raw, episodeID); err == nil {
+		t.Fatal("mixed protected and clear renditions were accepted")
+	}
+}
+
 func TestOneLineTextTruncatesAtUTF8RuneBoundary(t *testing.T) {
 	input := strings.Repeat("a", 2) + strings.Repeat("中", 130)
 	got := oneLineText(input)
