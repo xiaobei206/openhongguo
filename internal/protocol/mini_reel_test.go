@@ -109,6 +109,39 @@ func TestBuildMiniReelRegisterRequestContract(t *testing.T) {
 	}
 }
 
+func TestBuildMiniReelRegisterRequestHonorsPadProfile(t *testing.T) {
+	seed := bytes.Repeat([]byte{0x41}, 32)
+	device := model.DefaultDevice
+	device.Pad = true
+	id := MiniReelIdentity{
+		CDID: "pad-cdid", OpenUDID: "pad-openudid", ClientUDID: "pad-clientudid",
+		Device: device,
+	}
+	req, err := BuildMiniReelRegisterRequest(id, time.UnixMilli(1_800_000_000_123), seed, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	values, err := url.ParseQuery(req.Query)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if values.Get("dragon_device_type") != "pad" || values.Get("is_android_pad_screen") != "1" {
+		t.Fatalf("pad query fields = dragon_device_type=%q is_android_pad_screen=%q",
+			values.Get("dragon_device_type"), values.Get("is_android_pad_screen"))
+	}
+	plain, err := PassportTTDecrypt(req.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var payload struct { Header map[string]any `json:"header"` }
+	if err := json.Unmarshal(plain, &payload); err != nil {
+		t.Fatal(err)
+	}
+	if payload.Header["device_category"] != "pad" || payload.Header["custom"].(map[string]any)["is_android_pad"] != float64(1) {
+		t.Fatalf("pad header fields = %#v", payload.Header)
+	}
+}
+
 func TestPassportGorgonIsDeterministic(t *testing.T) {
 	body := []byte("passport registration test body")
 	got := PassportGorgon("aid=8662&device_id=0&ts=1800000000", body, 1800000000, 0x1234)
