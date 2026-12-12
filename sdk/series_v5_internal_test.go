@@ -893,6 +893,13 @@ func TestPlaybackDynamicRouteUsesV5SignerAndDedicatedEndpoint(t *testing.T) {
 	if req.Method != "POST" || u.Path != protocol.PathPlaybackDynamic {
 		t.Fatalf("request = %s %s", req.Method, u.Path)
 	}
+	query, err := url.ParseQuery(u.RawQuery)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := req.Headers["x-ss-req-ticket"], query.Get("_rticket"); got != want || want == "" {
+		t.Fatalf("x-ss-req-ticket header = %q, signed _rticket = %q", got, want)
+	}
 	if !bytes.Equal(req.Body, body) {
 		t.Fatal("Dynamic request body changed after signing")
 	}
