@@ -56,7 +56,12 @@ class OpenhongguoPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                     ?: File(noBackupDir, "openhongguo/anonymous.json").path
                 val id = nextId.incrementAndGet()
                 val logger = if (call.argument<Boolean>("log") == true) {
-                    Logger { line -> main.post { channel.invokeMethod("log", mapOf("client" to id, "line" to line)) } }
+                    Logger { line ->
+                        main.post {
+                            val stillAttached = synchronized(pendingLock) { !detached }
+                            if (stillAttached) channel.invokeMethod("log", mapOf("client" to id, "line" to line))
+                        }
+                    }
                 } else {
                     null
                 }
