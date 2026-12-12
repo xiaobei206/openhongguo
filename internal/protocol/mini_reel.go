@@ -84,7 +84,7 @@ func BuildMiniReelRegisterRequest(id MiniReelIdentity, now time.Time, seed []byt
 		"device_brand":           d.Brand,
 		"device_manufacturer":    d.Brand,
 		"device_model":           d.Model,
-		"device_category":        "phone",
+		"device_category":        deviceKind,
 		"device_platform":        "android",
 		"os":                     "Android",
 		"os_api":                 d.OSAPI,
