@@ -252,6 +252,9 @@ func (c *Client) doOnce(ctx context.Context, method, rawURL string, headers map[
 	}
 	resp, err := c.transport.Do(ctx, req)
 	if err != nil {
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			return nil, nil, err
+		}
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return nil, nil, ctxErr
 		}
