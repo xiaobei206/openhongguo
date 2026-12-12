@@ -65,7 +65,7 @@ func (t *miniReelTestTransport) counts() (int, int) {
 }
 
 type heartbeatRaceStore struct {
-	mu sync.Mutex
+	mu      sync.Mutex
 	profile *DeviceProfile
 }
 
@@ -91,10 +91,11 @@ func (s *heartbeatRaceStore) Reset(context.Context) error {
 }
 
 type heartbeatRaceTransport struct {
-	calls atomic.Int32
+	calls            atomic.Int32
 	heartbeatStarted chan struct{}
 	releaseHeartbeat chan struct{}
 }
+
 func (t *heartbeatRaceTransport) Do(ctx context.Context, req *Request) (*Response, error) {
 	if t.calls.Add(1) == 1 {
 		close(t.heartbeatStarted)
@@ -113,16 +114,18 @@ func TestStaleHeartbeatCannotOverwriteResetDevice(t *testing.T) {
 	device := model.DefaultDevice
 	store := &heartbeatRaceStore{profile: &DeviceProfile{
 		DeviceID: "old-device", InstallID: "old-install", CDID: "old-cdid", ReqID: "old-req",
-		OpenUDID: "old-openudid", ClientUDID: "old-client", LastDeviceHeartbeatAt: now.Add(-7*time.Hour).UnixMilli(),
+		OpenUDID: "old-openudid", ClientUDID: "old-client", LastDeviceHeartbeatAt: now.Add(-7 * time.Hour).UnixMilli(),
 		Device: &device,
 	}}
 	transport := &heartbeatRaceTransport{heartbeatStarted: make(chan struct{}), releaseHeartbeat: make(chan struct{})}
 	c, err := NewClient(Options{
 		Transport: transport, ProfileStore: store,
-		Clock: func() time.Time { return now },
+		Clock:     func() time.Time { return now },
 		APIOrigin: "https://api.test", RegisterOrigin: "https://register.test",
 	})
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	profile, err := store.Load(context.Background())
 	if err != nil { t.Fatal(err) }
 
@@ -161,6 +164,7 @@ func TestOverlayMiniReelProfileDoesNotReuseCatalogCookies(t *testing.T) {
 }
 
 type contextErrorTransport struct{}
+
 func (contextErrorTransport) Do(ctx context.Context, _ *Request) (*Response, error) {
 	return nil, ctx.Err()
 }
