@@ -20,8 +20,9 @@ permissions:
   contents: read
 
 concurrency:
+  # A newer commit supersedes a running validation; do not leave the latest PR head queued behind stale builds.
   group: full-validation-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 env:
   GOMOBILE_VERSION: v0.0.0-20261011034528-197770444867
