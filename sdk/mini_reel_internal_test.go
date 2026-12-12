@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/beilunyang/openhongguo/internal/protocol"
 	"github.com/beilunyang/openhongguo/sdk/model"
 )
 
@@ -53,6 +54,31 @@ func (t *miniReelTestTransport) counts() (int, int) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return t.registrations, t.activations
+}
+
+func TestOverlayMiniReelProfileDoesNotReuseCatalogCookies(t *testing.T) {
+	shared := &DeviceProfile{
+		DeviceID: "catalog-device", InstallID: "catalog-install",
+		TTReq: "catalog-ttreq", StoreRegion: "cn", StoreRegionSrc: "source",
+	}
+	identity := protocol.MiniReelIdentity{DeviceID: "mini-device", InstallID: "mini-install", KlinkEGDI: "mini-egdi"}
+	got := overlayMiniReelProfile(shared, identity)
+	if got.TTReq != "" || got.StoreRegion != "" || got.StoreRegionSrc != "" {
+		t.Fatalf("MiniReel profile retained catalog cookies: %+v", got)
+	}
+	if shared.TTReq != "catalog-ttreq" || shared.StoreRegion != "cn" || shared.StoreRegionSrc != "source" {
+		t.Fatalf("shared catalog profile was mutated: %+v", shared)
+	}
+}
+
+func TestPlaybackTicketMatchesTicketEmbeddedInSignedQuery(t *testing.T) {
+	const signedTicket = int64(1_800_000_000_999)
+	if got := playbackTicketFromQuery("_rticket=1800000000999&aid=1967", 1_800_000_000_123); got != signedTicket {
+		t.Fatalf("header ticket = %d, want signed query ticket %d", got, signedTicket)
+	}
+	if got := playbackTicketFromQuery("aid=1967", 1_800_000_000_123); got != 1_800_000_000_123 {
+		t.Fatalf("fallback ticket = %d", got)
+	}
 }
 
 func TestMiniReelIdentityCacheTTLAndCatalogIsolation(t *testing.T) {
