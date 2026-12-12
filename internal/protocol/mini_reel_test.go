@@ -133,7 +133,9 @@ func TestBuildMiniReelRegisterRequestHonorsPadProfile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var payload struct { Header map[string]any `json:"header"` }
+	var payload struct {
+		Header map[string]any `json:"header"`
+	}
 	if err := json.Unmarshal(plain, &payload); err != nil {
 		t.Fatal(err)
 	}
