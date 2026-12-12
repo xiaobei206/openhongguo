@@ -31,6 +31,9 @@ func newRemoteSigner(next Transport, endpoint, token string) *remoteSigner {
 func (t *remoteSigner) Do(ctx context.Context, req *Request) (*Response, error) {
 	if req != nil && hasHeader(req.Headers, "x-medusa") {
 		if err := t.sign(ctx, req); err != nil {
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return nil, ctxErr
+			}
 			return nil, fmt.Errorf("%w: %v", ErrSignerUnavailable, err)
 		}
 	}
