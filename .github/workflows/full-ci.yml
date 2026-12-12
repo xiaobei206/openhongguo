@@ -21,7 +21,7 @@ permissions:
 
 concurrency:
   group: full-validation-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   GOMOBILE_VERSION: v0.0.0-20261011034528-197770444867
@@ -86,14 +86,16 @@ jobs:
         working-directory: bindings/react-native
         run: npm ci && npm test
       - name: Install iOS dependency versions compatible with the iOS 15.1 minimum
-        working-directory: bindings/react-native
         run: |
-          npm install --prefix "$PWD" --no-save --package-lock=false --legacy-peer-deps --verbose expo-modules-core@3.0.30 react-native@0.81.5
-          test -f node_modules/expo-modules-core/package.json
-          test -f node_modules/react-native/package.json
+          deps="$RUNNER_TEMP/openhongguo-ios-deps"
+          mkdir -p "$deps"
+          printf '%s\\n' '{"private":true,"name":"openhongguo-ios-deps","version":"1.0.0"}' > "$deps/package.json"
+          npm install --prefix "$deps" --legacy-peer-deps expo-modules-core@3.0.30 react-native@0.81.5
+          test -f "$deps/node_modules/expo-modules-core/package.json"
+          test -f "$deps/node_modules/react-native/package.json"
       - name: Compile the React Native iOS Expo module
         run: |
-          expo_podspec="$(find bindings/react-native/node_modules/expo-modules-core -name ExpoModulesCore.podspec -print -quit)"
+          expo_podspec="$(find "$RUNNER_TEMP/openhongguo-ios-deps/node_modules/expo-modules-core" -name ExpoModulesCore.podspec -print -quit)"
           if [ -z "$expo_podspec" ]; then
             find bindings/react-native/node_modules/expo-modules-core -maxdepth 3 -type f | head -80
             echo "::error::ExpoModulesCore.podspec not found in the installed package"
