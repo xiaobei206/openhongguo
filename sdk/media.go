@@ -396,15 +396,7 @@ func (c *Client) resolvePlaybackV5Route(ctx context.Context, p *DeviceProfile, p
 		headers["Accept"] = "application/json; charset=utf-8,application/x-protobuf"
 		// The signer may advance _rticket while searching for a valid branch.
 		// The unsigned header must match the exact ticket embedded in the signed query.
-		headerTicket := ticket
-		if values, parseErr := url.ParseQuery(query); parseErr == nil {
-			if value := values.Get("_rticket"); value != "" {
-				if parsed, parseErr := strconv.ParseInt(value, 10, 64); parseErr == nil {
-					headerTicket = parsed
-				}
-			}
-		}
-		headers["x-ss-req-ticket"] = fmt.Sprint(headerTicket)
+		headers["x-ss-req-ticket"] = fmt.Sprint(playbackTicketFromQuery(query, ticket))
 		headers["sdk-version"] = "2"
 		headers["passport-sdk-version"] = "5051452"
 		headers["x-vc-bdturing-sdk-version"] = "4.0.3.cn"
@@ -539,4 +531,21 @@ func ContentKey(pb *model.Playback) (model.ContentKey, error) {
 		return model.ContentKey{}, fmt.Errorf("%w: %v", ErrDRMProtected, err)
 	}
 	return model.ContentKey{Hex: k.Hex, Version: k.Version}, nil
+}
+
+
+func playbackTicketFromQuery(query string, fallback int64) int64 {
+	values, err := url.ParseQuery(query)
+	if err != nil {
+		return fallback
+	}
+	value := values.Get("_rticket")
+	if value == "" {
+		return fallback
+	}
+	parsed, err := strconv.ParseInt(value, 10, 64)
+	if err != nil {
+		return fallback
+	}
+	return parsed
 }
