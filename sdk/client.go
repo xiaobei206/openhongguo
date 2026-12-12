@@ -453,7 +453,15 @@ func decodeBody(resp *Response) ([]byte, error) {
 	default:
 		return nil, fmt.Errorf("%w: unsupported content encoding", ErrTransport)
 	}
-	return io.ReadAll(io.LimitReader(r, 8<<20))
+	const maxDecodedResponseBody = 8 << 20
+	body, err := io.ReadAll(io.LimitReader(r, maxDecodedResponseBody+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(body) > maxDecodedResponseBody {
+		return nil, fmt.Errorf("%w: decoded response body exceeds %d bytes", ErrTransport, maxDecodedResponseBody)
+	}
+	return body, nil
 }
 
 func refuseCredentialHeaders(headers map[string]string) error {
