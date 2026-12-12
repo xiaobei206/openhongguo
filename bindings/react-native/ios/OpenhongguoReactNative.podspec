@@ -10,7 +10,7 @@ Pod::Spec.new do |s|
   s.homepage       = 'https://github.com/beilunyang/openhongguo'
   s.author         = 'beilunyang'
   s.platforms      = { :ios => '15.1' }
-  s.source         = { :git => 'https://github.com/beilunyang/openhongguo.git' }
+  s.source         = { :git => 'https://github.com/beilunyang/openhongguo.git', :tag => "v#{s.version}" }
   s.static_framework = true
   s.swift_version  = '5.9'
 
