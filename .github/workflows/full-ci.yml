@@ -107,10 +107,11 @@ jobs:
           fi
           echo "Using Expo podspec: $expo_podspec"
           echo "Using local React inspector podspec: $react_inspector"
-          # RN pods (including React-jsinspector) are local podspecs in the npm
-          # package, not necessarily present in the public CocoaPods spec CDN.
+          # ExpoModulesCore and React-jsinspector must resolve from local podspecs.
+          # Do not include every React Native podspec: the package also ships
+          # React-Core-prebuilt.podspec without a source, which is not a lint dependency.
           pod lib lint bindings/react-native/ios/OpenhongguoReactNative.podspec \
-            --include-podspecs="$deps/{expo-modules-core,react-native}/**/*.podspec" \
+            --include-podspecs="$deps/{expo-modules-core/ExpoModulesCore,react-native/ReactCommon/jsinspector-modern/React-jsinspector}.podspec" \
             --platforms=ios --allow-warnings --no-clean --verbose
 
   android-bindings:
