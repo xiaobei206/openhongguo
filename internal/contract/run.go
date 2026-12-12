@@ -541,15 +541,14 @@ func episodeEnvelope(body []byte, episodeID string) []byte {
 	}
 	entry, ok := data[episodeID]
 	if !ok {
-		var group map[string]json.RawMessage
-		if json.Unmarshal(data["1004"], &group) == nil {
-			entry, ok = group[episodeID]
-		}
-	}
-	if !ok {
-		var group map[string]json.RawMessage
-		if json.Unmarshal(data["video_model_data"], &group) == nil {
-			entry, ok = group[episodeID]
+		for _, groupName := range []string{"1", "1004", "video_model_data"} {
+			var group map[string]json.RawMessage
+			if json.Unmarshal(data[groupName], &group) != nil {
+				continue
+			}
+			if entry, ok = group[episodeID]; ok {
+				break
+			}
 		}
 	}
 	if !ok {
