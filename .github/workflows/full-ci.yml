@@ -110,10 +110,12 @@ jobs:
           # ExpoModulesCore depends on several RN podspecs that are shipped locally.
           # React-Core-prebuilt is an internal optional package variant with no source,
           # so keep it out of the ancillary-podspec glob for this lint-only build.
-          prebuilt_spec="$(find "$deps/react-native" -name React-Core-prebuilt.podspec -print -quit)"
-          if [ -n "$prebuilt_spec" ]; then
-            mv "$prebuilt_spec" "$prebuilt_spec.ci-excluded"
-          fi
+          for prebuilt_spec in React-Core-prebuilt.podspec ReactNativeDependencies.podspec; do
+            while IFS= read -r spec_path; do
+              mv "$spec_path" "$spec_path.ci-excluded"
+              echo "Excluded prebuilt podspec: $spec_path"
+            done < <(find "$deps/react-native" -name "$prebuilt_spec" -print)
+          done
           pod lib lint bindings/react-native/ios/OpenhongguoReactNative.podspec \
             --include-podspecs="$deps/{expo-modules-core,react-native}/**/*.podspec" \
             --platforms=ios --allow-warnings --no-clean --verbose
