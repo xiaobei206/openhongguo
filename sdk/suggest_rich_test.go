@@ -123,7 +123,9 @@ func TestSuggestRetainsDirectResultRowsForBackwardCompatibility(t *testing.T) {
 		APIOrigin: apiServer.URL, RegisterOrigin: apiServer.URL,
 		ActivationOrigin: apiServer.URL, DistributionOrigin: apiServer.URL,
 	})
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	items, err := client.Suggest(context.Background(), "Direct")
 	if err != nil { t.Fatal(err) }
 	if len(items) != 2 || items[0].Text != "Direct Drama" {
