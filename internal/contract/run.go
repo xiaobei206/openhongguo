@@ -313,6 +313,17 @@ func searchSeries(ctx context.Context, client *sdk.Client, query string) (string
 	return page.Items[0].ID, nil
 }
 
+// needsPlaybackEpisodeEnvelopeRewrite reports routes whose live response must
+// be normalized to the single-episode shape before comparison with fixtures.
+func needsPlaybackEpisodeEnvelopeRewrite(path string) bool {
+	switch path {
+	case protocol.PathVideoTab, protocol.PathPlaybackDynamic, protocol.PathPlaybackV5:
+		return true
+	default:
+		return false
+	}
+}
+
 // playSeries checks the series detail and the first episode's playback.
 // playbackFixture is chosen from the model when empty.
 func playSeries(ctx context.Context, client *sdk.Client, rec *recorder, cfg Config, name, seriesID, playbackFixture string) []Check {
@@ -357,7 +368,7 @@ func playSeries(ctx context.Context, client *sdk.Client, rec *recorder, cfg Conf
 			continue
 		}
 		playbackPath = candidate
-		if candidate == protocol.PathVideoTab || candidate == protocol.PathPlaybackV5 {
+		if needsPlaybackEpisodeEnvelopeRewrite(candidate) {
 			rec.rewrite(candidate, func(b []byte) []byte { return episodeEnvelope(b, page.Items[0].ID) })
 		}
 		break

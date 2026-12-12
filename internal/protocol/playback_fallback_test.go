@@ -56,6 +56,28 @@ func TestPlaybackFallbackAPIReadsDynamicGroup(t *testing.T) {
 	}
 }
 
+func TestPlaybackFallbackAPISearchesLaterGroupsForEpisode(t *testing.T) {
+	const episodeID = "7100000000000201"
+	const wantedURL = "https://play-test.fqnovel.com/later-group?token=target"
+	makeRow := func(fallback string) map[string]any {
+		return map[string]any{"video_model": map[string]any{"fallback_api": fallback}}
+	}
+	raw, err := json.Marshal(map[string]any{
+		"code": 0,
+		"data": map[string]any{
+			"1004":             map[string]any{"some-other-episode": makeRow("https://play-test.fqnovel.com/other-1004")},
+			"1":                map[string]any{"some-other-episode": makeRow("https://play-test.fqnovel.com/other-1")},
+			"video_model_data": map[string]any{episodeID: makeRow(wantedURL)},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := PlaybackFallbackAPI(raw, episodeID); got != wantedURL {
+		t.Fatalf("fallback API = %q, want %q", got, wantedURL)
+	}
+}
+
 func TestPlaybackFallbackURLPreservesSignedQueryAndReplacesCodec(t *testing.T) {
 	const raw = "https://play-test.fqnovel.com/fallback?token=signed%2Fvalue&codec_type=3&keep=a%2Bb&force_codec=old"
 	got, err := PlaybackFallbackURL(raw, "codec_type=1&force_codec=h264")

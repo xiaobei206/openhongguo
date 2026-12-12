@@ -40,35 +40,44 @@ func playbackEntry(raw []byte, episodeID string) (map[string]json.RawMessage, er
 		return nil, fmt.Errorf("playback code %s", env.Code.String())
 	}
 	entry := env.Data
-	if group, ok := entry["1004"]; ok {
-		var grouped map[string]json.RawMessage
-		if err := json.Unmarshal(group, &grouped); err != nil {
-			return nil, err
+	if _, hasModel := entry["video_model"]; !hasModel {
+		selected := false
+		for _, groupName := range []string{"1", "1004", "video_model_data"} {
+			groupRaw, ok := env.Data[groupName]
+			if !ok {
+				continue
+			}
+			var grouped map[string]json.RawMessage
+			if err := json.Unmarshal(groupRaw, &grouped); err != nil {
+				// An unrelated or malformed group must not hide a valid later group.
+				continue
+			}
+			if row, ok := grouped[episodeID]; ok {
+				var selectedEntry map[string]json.RawMessage
+				if err := json.Unmarshal(row, &selectedEntry); err != nil {
+					return nil, err
+				}
+				entry = selectedEntry
+				selected = true
+				break
+			}
+			if _, hasModel := grouped["video_model"]; hasModel {
+				entry = grouped
+				selected = true
+				break
+			}
 		}
-		entry = grouped
-	} else if group, ok := entry["1"]; ok {
-		var grouped map[string]json.RawMessage
-		if err := json.Unmarshal(group, &grouped); err != nil {
-			return nil, err
+		if !selected {
+			row, ok := env.Data[episodeID]
+			if !ok {
+				return nil, fmt.Errorf("playback model missing for requested episode")
+			}
+			var selectedEntry map[string]json.RawMessage
+			if err := json.Unmarshal(row, &selectedEntry); err != nil {
+				return nil, err
+			}
+			entry = selectedEntry
 		}
-		entry = grouped
-	} else if group, ok := entry["video_model_data"]; ok {
-		var grouped map[string]json.RawMessage
-		if err := json.Unmarshal(group, &grouped); err != nil {
-			return nil, err
-		}
-		entry = grouped
-	}
-	if _, ok := entry["video_model"]; !ok {
-		row, ok := entry[episodeID]
-		if !ok {
-			return nil, fmt.Errorf("playback model missing for requested episode")
-		}
-		var selected map[string]json.RawMessage
-		if err := json.Unmarshal(row, &selected); err != nil {
-			return nil, err
-		}
-		entry = selected
 	}
 	return entry, nil
 }

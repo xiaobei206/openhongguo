@@ -114,3 +114,12 @@ test('请求发送失败映射成 TRANSPORT', async () => {
 test('无效的机型设置在创建时报 INVALID_OPTIONS', async () => {
   await assert.rejects(client(memoryProfileStore(), { device: { model: 'x; evil' } }), (e) => e.code === 'INVALID_OPTIONS');
 });
+
+test('WASM maps null custom transport responses to TRANSPORT instead of panicking', async () => {
+  const c = await client(memoryProfileStore(), { transport: async () => null });
+  await assert.rejects(c.search('无结果'), (error) => {
+    assert.ok(error instanceof OpenhongguoError);
+    assert.equal(error.code, 'TRANSPORT');
+    return true;
+  });
+});

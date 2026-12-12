@@ -162,13 +162,24 @@ func (t jsTransport) Do(_ context.Context, req *sdk.Request) (*sdk.Response, err
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", sdk.ErrTransport, err)
 	}
+	if !isJSObject(v) {
+		return nil, fmt.Errorf("%w: transport returned no response object", sdk.ErrTransport)
+	}
+	status := v.Get("status")
+	if status.Type() != js.TypeNumber {
+		return nil, fmt.Errorf("%w: transport response status must be a number", sdk.ErrTransport)
+	}
 	resp := &sdk.Response{
-		StatusCode: v.Get("status").Int(),
+		StatusCode: status.Int(),
 		Headers:    stringMap(v.Get("headers")),
 		Cookies:    stringMap(v.Get("cookies")),
 	}
 	if b := v.Get("body"); isJSObject(b) {
-		resp.Body = make([]byte, b.Get("length").Int())
+		length := b.Get("length")
+		if length.Type() != js.TypeNumber || length.Int() < 0 {
+			return nil, fmt.Errorf("%w: transport response body must be a byte array", sdk.ErrTransport)
+		}
+		resp.Body = make([]byte, length.Int())
 		js.CopyBytesToGo(resp.Body, b)
 	}
 	return resp, nil
