@@ -1814,12 +1814,12 @@ public struct DiscoverOptions: Encodable, Hashable, Sendable {
     public var channel: String?
     /// FilterIDs are previously shown series IDs to exclude from later feed pages.
     /// IDs are normalized to numeric, unique values and capped at 60.
-    public var filterIDs: [String]?
+    public var filterIds: [String]?
 
-    public init(cursor: String? = nil, channel: String? = nil, filterIDs: [String]? = nil) {
+    public init(cursor: String? = nil, channel: String? = nil, filterIds: [String]? = nil) {
         self.cursor = cursor
         self.channel = channel
-        self.filterIDs = filterIDs
+        self.filterIds = filterIds
     }
 }
 
