@@ -874,7 +874,7 @@ export interface DiscoverOptions {
    * FilterIDs are previously shown series IDs to exclude from later feed pages.
    * IDs are normalized to numeric, unique values and capped at 60.
    */
-  filterIDs?: string[];
+  filterIds?: string[];
 }
 
 /**
