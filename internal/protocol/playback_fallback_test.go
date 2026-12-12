@@ -33,6 +33,29 @@ func TestPlaybackFallbackAPIExtractsStringEncodedV5Model(t *testing.T) {
 	}
 }
 
+func TestPlaybackFallbackAPIReadsDynamicGroup(t *testing.T) {
+	const episodeID = "7100000000000201"
+	modelBody, err := json.Marshal(map[string]any{
+		"video_id": "dynamic-video",
+		"fallback_api": "https://play-test.fqnovel.com/dynamic-fallback?token=dynamic",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(map[string]any{
+		"code": 0,
+		"data": map[string]any{"1": map[string]any{
+			episodeID: map[string]any{"video_model": string(modelBody)},
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := PlaybackFallbackAPI(raw, episodeID), "https://play-test.fqnovel.com/dynamic-fallback?token=dynamic"; got != want {
+		t.Fatalf("dynamic fallback API = %q, want %q", got, want)
+	}
+}
+
 func TestPlaybackFallbackURLPreservesSignedQueryAndReplacesCodec(t *testing.T) {
 	const raw = "https://play-test.fqnovel.com/fallback?token=signed%2Fvalue&codec_type=3&keep=a%2Bb&force_codec=old"
 	got, err := PlaybackFallbackURL(raw, "codec_type=1&force_codec=h264")
