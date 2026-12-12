@@ -533,7 +533,6 @@ func ContentKey(pb *model.Playback) (model.ContentKey, error) {
 	return model.ContentKey{Hex: k.Hex, Version: k.Version}, nil
 }
 
-
 func playbackTicketFromQuery(query string, fallback int64) int64 {
 	values, err := url.ParseQuery(query)
 	if err != nil {
