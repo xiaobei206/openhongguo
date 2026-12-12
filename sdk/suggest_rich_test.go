@@ -127,7 +127,9 @@ func TestSuggestRetainsDirectResultRowsForBackwardCompatibility(t *testing.T) {
 		t.Fatal(err)
 	}
 	items, err := client.Suggest(context.Background(), "Direct")
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(items) != 2 || items[0].Text != "Direct Drama" {
 		t.Fatalf("legacy Suggest lost direct-result compatibility: %+v", items)
 	}
@@ -160,7 +162,9 @@ func TestSuggestRichDoesNotSwallowErrorWhenOnlyInvalidCardsRemain(t *testing.T) 
 		ActivationOrigin: apiServer.URL, DistributionOrigin: apiServer.URL,
 		WebSuggestOrigin: webServer.URL,
 	})
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	result, err := client.SuggestRich(context.Background(), "placeholder")
 	if err == nil || result != nil {
 		t.Fatalf("empty filtered sources should return their error, result=%+v err=%v", result, err)
