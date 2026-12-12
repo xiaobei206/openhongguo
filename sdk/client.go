@@ -252,6 +252,9 @@ func (c *Client) doOnce(ctx context.Context, method, rawURL string, headers map[
 	}
 	resp, err := c.transport.Do(ctx, req)
 	if err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return nil, nil, ctxErr
+		}
 		if c.logger != nil && playback {
 			c.logger.Printf("playback transport_error method=%s url=%s duration_ms=%d error_type=%T",
 				method, protocol.RedactedURL(req.URL), time.Since(started).Milliseconds(), err)
