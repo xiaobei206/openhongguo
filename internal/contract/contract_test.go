@@ -183,6 +183,17 @@ func TestRunReportsDriftInSeriesDetail(t *testing.T) {
 	t.Fatal("no series detail check")
 }
 
+func TestPlaybackRoutesNormalizeEpisodeEnvelope(t *testing.T) {
+	for _, path := range []string{protocol.PathVideoTab, protocol.PathPlaybackDynamic, protocol.PathPlaybackV5} {
+		if !needsPlaybackEpisodeEnvelopeRewrite(path) {
+			t.Errorf("playback route %q should normalize its episode envelope", path)
+		}
+	}
+	if needsPlaybackEpisodeEnvelopeRewrite(protocol.PathPlayback) {
+		t.Fatal("legacy single-episode playback route should not be rewritten")
+	}
+}
+
 func TestEpisodeEnvelopeUnwrapsV5Playback(t *testing.T) {
 	const id = "7100000000000201"
 	entry := `{"expire_time":1,"video_model":"{\"status\":10,\"video_id\":\"v\"}"}`

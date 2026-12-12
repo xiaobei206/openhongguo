@@ -63,7 +63,11 @@ func (c *Client) SuggestRich(ctx context.Context, prefix string) (*model.Suggest
 		value, err := c.suggestApp(appCtx, query, true)
 		appCh <- appOutcome{value: value, err: err}
 	}()
-	webSeries, webErr := c.fetchWebSuggest(ctx, query)
+	var webSeries []model.SeriesSummary
+	var webErr error
+	if c.webSuggestOrigin != "" {
+		webSeries, webErr = c.fetchWebSuggest(ctx, query)
+	}
 	app := <-appCh
 
 	result := model.SuggestResult{
@@ -293,8 +297,12 @@ func mergeSuggestionSeries(groups ...[]model.SeriesSummary) []model.SeriesSummar
 				if current.Description == "" {
 					current.Description = candidate.Description
 				}
-				if current.CoverURL == "" {
+				if current.CoverURL == "" && candidate.CoverURL != "" {
 					current.CoverURL = candidate.CoverURL
+					current.CoverExpiresAt = candidate.CoverExpiresAt
+				} else if current.CoverURL != "" && current.CoverURL == candidate.CoverURL &&
+					current.CoverExpiresAt.IsZero() && !candidate.CoverExpiresAt.IsZero() {
+					current.CoverExpiresAt = candidate.CoverExpiresAt
 				}
 				if current.Category == "" {
 					current.Category = candidate.Category

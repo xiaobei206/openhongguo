@@ -211,3 +211,37 @@ func TestSuggestRichFallsBackWhenWebsiteFails(t *testing.T) {
 		t.Fatalf("unexpected fallback result: %+v", result)
 	}
 }
+
+func TestSuggestRichReturnsEmptyWhenWebsiteSuggestionsAreDisabled(t *testing.T) {
+	apiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case protocol.PathRegister:
+			_, _ = w.Write(fixture(t, "register-response.json"))
+		case "/service/2/app_alert_check/":
+			w.WriteHeader(http.StatusOK)
+		case protocol.PathSuggest:
+			_, _ = w.Write([]byte(`{"code":0,"data":{"query_result_v2":[]}}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer apiServer.Close()
+
+	// Custom API origins intentionally disable the production website source.
+	client, err := sdk.NewClient(sdk.Options{
+		Transport: httptransport.New(), ProfileStore: memstore.New(),
+		APIOrigin: apiServer.URL, RegisterOrigin: apiServer.URL,
+		ActivationOrigin: apiServer.URL, DistributionOrigin: apiServer.URL,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := client.SuggestRich(context.Background(), "no matching suggestions")
+	if err != nil {
+		t.Fatalf("an empty native result is not an error when website suggestions are disabled: %v", err)
+	}
+	if result == nil || len(result.Items) != 0 || len(result.Series) != 0 {
+		t.Fatalf("unexpected empty suggestion result: %+v", result)
+	}
+}

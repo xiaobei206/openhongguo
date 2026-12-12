@@ -11,6 +11,7 @@ public class OpenhongguoModule: Module {
   private struct PendingCall {
     let clientID: Int
     var call: CoreCall?
+    var cancelRequested = false
   }
   private var pendingCalls: [UUID: PendingCall] = [:]
   private var destroyed = false
@@ -78,7 +79,14 @@ public class OpenhongguoModule: Module {
       self.lock.lock()
       self.clients[id] = nil
       let callIDs = self.pendingCalls.filter { $0.value.clientID == id }.map(\.key)
-      let calls = callIDs.compactMap { self.pendingCalls.removeValue(forKey: $0)?.call }
+      let calls = callIDs.compactMap { callID -> CoreCall? in
+        guard var pending = self.pendingCalls[callID] else { return nil }
+        // Keep the token until its cancellation callback resolves the JS Promise.
+        // If start() has not returned a handle yet, the handoff below cancels it.
+        pending.cancelRequested = true
+        self.pendingCalls[callID] = pending
+        return pending.call
+      }
       self.lock.unlock()
       calls.forEach { $0.cancel() }
     }
@@ -105,13 +113,18 @@ public class OpenhongguoModule: Module {
       })
 
       // Start may complete synchronously before returning its cancellation handle.
-      // If releaseClient/OnDestroy already removed this token, cancel immediately.
+      // Honor a releaseClient that raced while the handle was being created.
       self.lock.lock()
       if var pending = self.pendingCalls[callID] {
         pending.call = call
+        let cancelImmediately = pending.cancelRequested || self.destroyed
         self.pendingCalls[callID] = pending
         self.lock.unlock()
+        if cancelImmediately {
+          call?.cancel()
+        }
       } else {
+        // OnDestroy removed the token while start() was in progress.
         self.lock.unlock()
         call?.cancel()
       }
@@ -123,8 +136,10 @@ public class OpenhongguoModule: Module {
     self.lock.lock()
     let pending = self.pendingCalls.removeValue(forKey: id)
     let shouldResolve: Bool
-    if let pending {
-      shouldResolve = !self.destroyed && self.clients[pending.clientID] != nil
+    if pending != nil {
+      // releaseClient removes the client, but the live JS runtime still needs
+      // the cancellation result. Only engine destruction suppresses delivery.
+      shouldResolve = !self.destroyed
     } else {
       shouldResolve = false
     }
