@@ -639,6 +639,8 @@ func (c *Client) ensureDeviceHeartbeat(ctx context.Context, p *DeviceProfile) {
 	if c == nil || p == nil || !guestReady(p) || c.transport == nil {
 		return
 	}
+	// Preserve the caller's profile pointer; p may later be rebound to a locked snapshot.
+	target := p
 	const heartbeatInterval = int64((6 * time.Hour) / time.Millisecond)
 	const retryInterval = int64((30 * time.Minute) / time.Millisecond)
 
@@ -743,7 +745,7 @@ func (c *Client) ensureDeviceHeartbeat(ctx context.Context, p *DeviceProfile) {
 		}
 		return
 	}
-	*p = *latest
+	*target = *latest
 	if c.logger != nil {
 		c.logger.Printf("playback device heartbeat accepted: egdi_present=%t", latest.KlinkEGDI != "")
 	}
