@@ -167,7 +167,7 @@ func TestMergePlaybackModelsNeverMixProtectionOrKeyMaterial(t *testing.T) {
 	}
 	clear := &model.Playback{
 		Protected: false,
-		Streams: []model.Stream{{URL: "https://media.invalid/clear.mp4", Protected: false}},
+		Streams:   []model.Stream{{URL: "https://media.invalid/clear.mp4", Protected: false}},
 	}
 	if got := mergePlaybackModels(primary, clear); got != primary || len(got.Streams) != 1 {
 		t.Fatalf("clear and protected models were merged: %+v", got)
