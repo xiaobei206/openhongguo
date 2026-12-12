@@ -122,7 +122,7 @@ func BuildMiniReelRegisterRequest(id MiniReelIdentity, now time.Time, seed []byt
 		"oaid":                   oaid,
 		"custom": map[string]any{
 			"is_android_fold": 0, "filter_warn": 0, "web_ua": "",
-			"is_android_pad": 0, "client_ipv4": "",
+			"is_android_pad": padFlag, "client_ipv4": "",
 		},
 	}
 	payload, err := json.Marshal(map[string]any{
