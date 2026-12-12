@@ -267,7 +267,12 @@ public class SignerServer {
         if (json.charAt(idx) != '"') return null;
         idx++;
         StringBuilder sb = new StringBuilder();
-        while (idx < json.length() && json.charAt(idx) != '"') {
+        boolean closed = false;
+        while (idx < json.length()) {
+            if (json.charAt(idx) == '"') {
+                closed = true;
+                break;
+            }
             char c = json.charAt(idx);
             if (c == '\\') {
                 if (idx + 1 >= json.length()) throw new IllegalArgumentException("truncated JSON escape");
@@ -298,6 +303,7 @@ public class SignerServer {
             }
             idx++;
         }
+        if (!closed) throw new IllegalArgumentException("unterminated JSON string");
         return sb.toString();
     }
 
