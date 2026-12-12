@@ -42,10 +42,15 @@ func playbackURL(value, seed string) (string, error) {
 		plaintext := make([]byte, len(raw)-4)
 		cipher.NewCBCDecrypter(block, key[16:32]).CryptBlocks(plaintext, raw[4:])
 		padding := int(plaintext[len(plaintext)-1])
-		if padding > 0 && padding <= aes.BlockSize {
-			plaintext = plaintext[:len(plaintext)-padding]
+		if padding == 0 || padding > aes.BlockSize || padding > len(plaintext) {
+			return "", fmt.Errorf("playback URL has invalid PKCS#7 padding")
 		}
-		raw = plaintext
+		for _, b := range plaintext[len(plaintext)-padding:] {
+			if int(b) != padding {
+				return "", fmt.Errorf("playback URL has invalid PKCS#7 padding")
+			}
+		}
+		raw = plaintext[:len(plaintext)-padding]
 	}
 	decoded := strings.TrimSpace(strings.TrimRight(string(raw), "\x00"))
 	if !strings.HasPrefix(decoded, "https://") && !strings.HasPrefix(decoded, "http://") {
