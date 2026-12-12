@@ -136,12 +136,15 @@ jobs:
           import pathlib, sys
           package_path = pathlib.Path(sys.argv[1]).resolve().as_posix()
           pubspec = pathlib.Path(sys.argv[2])
-          text = pubspec.read_text()
-          needle = "dependencies:\\n  flutter:\\n    sdk: flutter\\n"
-          if needle not in text:
-              raise SystemExit("generated Flutter host pubspec has an unexpected dependencies block")
-          text = text.replace(needle, needle + "  openhongguo:\\n    path: " + package_path + "\\n", 1)
-          pubspec.write_text(text)
+          lines = pubspec.read_text().splitlines()
+          try:
+              flutter_index = lines.index("  flutter:")
+          except ValueError:
+              raise SystemExit("generated Flutter host pubspec has no Flutter dependency")
+          if flutter_index + 1 >= len(lines) or lines[flutter_index + 1].strip() != "sdk: flutter":
+              raise SystemExit("generated Flutter host pubspec has an unexpected Flutter dependency")
+          lines[flutter_index + 2:flutter_index + 2] = ["  openhongguo:", "    path: " + package_path]
+          pubspec.write_text("\\n".join(lines) + "\\n")
           PY
           cd "$host"
           flutter pub get
