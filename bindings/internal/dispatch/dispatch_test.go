@@ -148,6 +148,12 @@ func TestCallCancelled(t *testing.T) {
 	}
 }
 
+func TestDeadlineExceededMapsToCancelled(t *testing.T) {
+	if got := dispatch.Error(context.DeadlineExceeded)["code"]; got != "CANCELLED" {
+		t.Fatalf("deadline error code = %v, want CANCELLED", got)
+	}
+}
+
 func TestParseConfigRejectsBadJSON(t *testing.T) {
 	_, err := dispatch.ParseConfig("{")
 	if dispatch.Error(err)["code"] != "INVALID_OPTIONS" {
