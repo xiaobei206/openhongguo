@@ -39,6 +39,78 @@ func TestStripPKCS7ValidatesEveryPaddingByte(t *testing.T) {
 	}
 }
 
+func TestParsePlaybackUsesKeyFromRetainedCompatibleStream(t *testing.T) {
+	const episodeID = "7100000000000888"
+	videoModel, err := json.Marshal(map[string]any{
+		"video_id": "key-alignment-video",
+		"video_list": []any{
+			map[string]any{
+				"main_url": "https://media.invalid/bytevc2.mp4",
+				"video_meta": map[string]any{"codec_type": "bytevc2", "definition": "1080p"},
+				"spade_a": "discarded-bytevc2-key",
+			},
+			map[string]any{
+				"main_url": "https://media.invalid/h264.mp4",
+				"video_meta": map[string]any{"codec_type": "h264", "definition": "720p"},
+				"spade_a": "retained-h264-key",
+			},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(map[string]any{
+		"code": 0,
+		"data": map[string]any{"1004": map[string]any{
+			episodeID: map[string]any{"video_model": string(videoModel)},
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := ParsePlayback(raw, episodeID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Streams) != 1 || got.Streams[0].Codec != "h264" || got.KeyMaterial != "retained-h264-key" {
+		t.Fatalf("playback key was not kept with filtered stream: %+v", got)
+	}
+}
+
+func TestParsePlaybackRejectsInconsistentProtectedKeys(t *testing.T) {
+	const episodeID = "7100000000000889"
+	videoModel, err := json.Marshal(map[string]any{
+		"video_id": "inconsistent-key-video",
+		"video_list": []any{
+			map[string]any{
+				"main_url": "https://media.invalid/a.mp4",
+				"video_meta": map[string]any{"codec_type": "h264", "definition": "720p"},
+				"spade_a": "key-a",
+			},
+			map[string]any{
+				"main_url": "https://media.invalid/b.mp4",
+				"video_meta": map[string]any{"codec_type": "h265", "definition": "1080p"},
+				"spade_a": "key-b",
+			},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(map[string]any{
+		"code": 0,
+		"data": map[string]any{"1004": map[string]any{
+			episodeID: map[string]any{"video_model": string(videoModel)},
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ParsePlayback(raw, episodeID); err == nil {
+		t.Fatal("playback model with inconsistent protected keys was accepted")
+	}
+}
+
 func TestOneLineTextTruncatesAtUTF8RuneBoundary(t *testing.T) {
 	input := strings.Repeat("a", 2) + strings.Repeat("中", 130)
 	got := oneLineText(input)
