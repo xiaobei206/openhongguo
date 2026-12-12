@@ -911,12 +911,13 @@ func ParsePlayback(raw []byte, episodeID string) (*model.Playback, error) {
 	}
 	out.Streams = filtered
 	out.AudioURL = audioURL
-	out.Protected = len(out.Streams) > 0
+	hasProtected, hasClear := false, false
 	for i, stream := range out.Streams {
 		if !stream.Protected {
-			out.Protected = false
-			break
+			hasClear = true
+			continue
 		}
+		hasProtected = true
 		key := filteredKeys[i]
 		if key == "" {
 			continue
@@ -927,6 +928,10 @@ func ParsePlayback(raw []byte, episodeID string) (*model.Playback, error) {
 			return nil, fmt.Errorf("protected playback representations do not share key material")
 		}
 	}
+	if hasProtected && hasClear {
+		return nil, fmt.Errorf("playback model mixes protected and clear streams")
+	}
+	out.Protected = hasProtected
 	return out, nil
 }
 
