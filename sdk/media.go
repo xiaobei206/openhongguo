@@ -292,18 +292,18 @@ func mergePlaybackModels(primary, alternate *model.Playback) *model.Playback {
 	if alternate == nil {
 		return primary
 	}
-	// A model-level content key is only meaningful for the exact encrypted
-	// representations it came with. Never mix clear/encrypted responses or
-	// combine streams whose key material cannot be proven identical.
-	if primary.Protected != alternate.Protected {
-		return primary
-	}
-	if primary.Protected && (primary.KeyMaterial == "" || alternate.KeyMaterial == "" || primary.KeyMaterial != alternate.KeyMaterial) {
-		return primary
-	}
+	// Core keeps key material on each rendition. Merge the rendition and its
+	// paired material together instead of assuming every quality shares one key.
+	primaryKeys := playbackStreamKeyMaterials(primary)
+	alternateKeys := playbackStreamKeyMaterials(alternate)
 	merged := *primary
 	merged.Streams = append([]model.Stream(nil), primary.Streams...)
-	for _, candidate := range alternate.Streams {
+	merged.StreamKeyMaterials = append([]string(nil), primaryKeys...)
+	for candidateIndex, candidate := range alternate.Streams {
+		candidateKey := ""
+		if candidateIndex < len(alternateKeys) {
+			candidateKey = alternateKeys[candidateIndex]
+		}
 		key := playbackStreamKey(candidate)
 		match := -1
 		for i, existing := range merged.Streams {
@@ -314,14 +314,13 @@ func mergePlaybackModels(primary, alternate *model.Playback) *model.Playback {
 		}
 		if match < 0 {
 			merged.Streams = append(merged.Streams, candidate)
+			merged.StreamKeyMaterials = append(merged.StreamKeyMaterials, candidateKey)
 			continue
 		}
 		if playbackCodecRank(candidate.Codec) < playbackCodecRank(merged.Streams[match].Codec) {
 			merged.Streams[match] = candidate
+			merged.StreamKeyMaterials[match] = candidateKey
 		}
-	}
-	if merged.KeyMaterial == "" {
-		merged.KeyMaterial = alternate.KeyMaterial
 	}
 	if merged.VideoID == "" {
 		merged.VideoID = alternate.VideoID
@@ -338,14 +337,41 @@ func mergePlaybackModels(primary, alternate *model.Playback) *model.Playback {
 	if merged.AudioURL == "" {
 		merged.AudioURL = alternate.AudioURL
 	}
-	merged.Protected = len(merged.Streams) > 0
-	for _, stream := range merged.Streams {
-		if !stream.Protected {
-			merged.Protected = false
-			break
+	merged.Protected = primary.Protected || alternate.Protected
+	merged.KeyMaterial = ""
+	for i, stream := range merged.Streams {
+		if stream.Protected {
+			merged.Protected = true
+			if merged.KeyMaterial == "" && i < len(merged.StreamKeyMaterials) {
+				merged.KeyMaterial = merged.StreamKeyMaterials[i]
+			}
+		}
+	}
+	if merged.KeyMaterial == "" {
+		merged.KeyMaterial = primary.KeyMaterial
+		if merged.KeyMaterial == "" {
+			merged.KeyMaterial = alternate.KeyMaterial
 		}
 	}
 	return &merged
+}
+
+// playbackStreamKeyMaterials returns the per-stream materials while preserving
+// compatibility with models created before the per-rendition representation.
+func playbackStreamKeyMaterials(pb *model.Playback) []string {
+	if pb == nil {
+		return nil
+	}
+	if len(pb.StreamKeyMaterials) == len(pb.Streams) {
+		return append([]string(nil), pb.StreamKeyMaterials...)
+	}
+	keys := make([]string, len(pb.Streams))
+	for i, stream := range pb.Streams {
+		if stream.Protected {
+			keys[i] = pb.KeyMaterial
+		}
+	}
+	return keys
 }
 
 func playbackStreamKey(stream model.Stream) string {
