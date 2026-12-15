@@ -267,3 +267,52 @@ func TestParsePlaybackUsesDynamicModelWhenVideoListEncodedEmpty(t *testing.T) {
 		t.Fatalf("audio URL = %q", got.AudioURL)
 	}
 }
+
+
+// TestParsePlaybackDoesNotInferDRMFromLegacyMetadata verifies that legacy
+// gear_des_key/check_info fields alone do not turn a clear MP4 into protected
+// media. Such rows are present in some clear video_tab playback models.
+func TestParsePlaybackDoesNotInferDRMFromLegacyMetadata(t *testing.T) {
+	model, err := json.Marshal(map[string]any{
+		"status": 10,
+		"video_id": "clear-video-tab-episode",
+		"media_type": "video",
+		"video_duration": 64.12,
+		"video_list": []any{map[string]any{
+			"main_url": "https://media.invalid/clear-episode31.mp4",
+			"gear_des_key": "legacy-metadata-not-a-content-key",
+			"check_info": map[string]any{"check_info": "segment metadata"},
+			"video_meta": map[string]any{
+				"definition": "720p",
+				"codec_type": "bytevc1",
+				"vwidth": 1280,
+				"vheight": 720,
+				"bitrate": 1800000,
+			},
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(map[string]any{
+		"code": 0,
+		"data": map[string]any{"video_model": string(model)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := ParsePlayback(raw, "episode31")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Streams) != 1 {
+		t.Fatalf("streams = %+v", got.Streams)
+	}
+	if got.Protected || got.Streams[0].Protected || got.KeyMaterial != "" {
+		t.Fatalf("clear stream was incorrectly marked protected: playback=%+v stream=%+v", got, got.Streams[0])
+	}
+	if got.Streams[0].URL != "https://media.invalid/clear-episode31.mp4" || got.Streams[0].Codec != "bytevc1" {
+		t.Fatalf("stream was not preserved: %+v", got.Streams[0])
+	}
+}
