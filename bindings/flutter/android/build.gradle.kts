@@ -1,5 +1,5 @@
 group = "dev.openhongguo.flutter"
-version = "1.1.2"
+version = "1.1.3"
 
 buildscript {
     val kotlinVersion = "2.4.0"
