@@ -764,8 +764,13 @@ func ParsePlayback(raw []byte, episodeID string) (*model.Playback, error) {
 	}
 	entry := env.Data
 	if _, hasModel := entry["video_model"]; !hasModel {
-		selected := false
+		_, directVideoList := entry["video_list"]
+		_, directDynamicVideo := entry["dynamic_video"]
+		selected := directVideoList || directDynamicVideo
 		for _, groupName := range []string{"1", "1004", "video_model_data"} {
+			if selected {
+				break
+			}
 			group, ok := env.Data[groupName]
 			if !ok {
 				continue
@@ -857,7 +862,7 @@ func ParsePlayback(raw []byte, episodeID string) (*model.Playback, error) {
 	}
 	items := []playbackItem{}
 	streamKeyMaterials := []string{}
-	if list := bytes.TrimSpace(video.VideoList); len(list) > 0 && string(list) != "null" && string(list) != "[]" {
+	if !playbackCollectionEmpty(video.VideoList) {
 		items, err = playbackItems(video.VideoList)
 		if err != nil {
 			return nil, err
@@ -881,8 +886,8 @@ func ParsePlayback(raw []byte, episodeID string) (*model.Playback, error) {
 			return nil, err
 		}
 		if len(dynamic.AudioList) > 0 {
-			var track playbackItem
-			if err := json.Unmarshal(dynamic.AudioList[0], &track); err == nil {
+			track, trackErr := decodePlaybackItem(dynamic.AudioList[0])
+			if trackErr == nil {
 				for _, candidate := range playbackRawStrings(track.MainURL) {
 					if decoded, decodeErr := playbackURL(candidate, video.KeySeed); decodeErr == nil {
 						audioURL = decoded
@@ -1036,6 +1041,8 @@ type playbackItem struct {
 	Codec         flexString      `json:"codec_type"`
 	Width         flexInt         `json:"vwidth"`
 	Height        flexInt         `json:"vheight"`
+	WidthAlt      flexInt         `json:"width"`
+	HeightAlt     flexInt         `json:"height"`
 	Bitrate       flexInt64       `json:"bitrate"`
 	Size          flexInt64       `json:"size"`
 	VType         flexString      `json:"vtype"`
@@ -1049,6 +1056,8 @@ type playbackMeta struct {
 	Codec       flexString `json:"codec_type"`
 	Width       flexInt    `json:"vwidth"`
 	Height      flexInt    `json:"vheight"`
+	WidthAlt    flexInt    `json:"width"`
+	HeightAlt   flexInt    `json:"height"`
 	Bitrate     flexInt64  `json:"bitrate"`
 	Size        flexInt64  `json:"size"`
 	VType       flexString `json:"vtype"`
@@ -1068,8 +1077,8 @@ func (it playbackItem) stream(seed string) model.Stream {
 		Definition: firstNonEmpty(meta.Definition.String(), it.Definition.String()),
 		Quality:    firstNonEmpty(meta.Quality.String(), it.Quality.String()),
 		Codec:      firstNonEmpty(meta.Codec.String(), it.Codec.String()),
-		Width:      firstInt(int(meta.Width), int(it.Width)),
-		Height:     firstInt(int(meta.Height), int(it.Height)),
+		Width:      firstInt(int(meta.Width), int(meta.WidthAlt), int(it.WidthAlt), int(it.Width)),
+		Height:     firstInt(int(meta.Height), int(meta.HeightAlt), int(it.HeightAlt), int(it.Height)),
 		Bitrate:    firstInt64(int64(meta.Bitrate), int64(it.Bitrate)),
 		Size:       firstInt64(int64(meta.Size), int64(it.Size)),
 		HLS:        jsonTruthy(it.HLS) || strings.TrimSpace(it.M3U8) != "",
@@ -1203,6 +1212,20 @@ func (it playbackItem) protection() (bool, string) {
 		return true, method
 	}
 	return false, method
+}
+
+// playbackCollectionEmpty recognizes empty arrays/maps whether they are sent as JSON
+// values or as a JSON-encoded string. This permits dynamic_video fallback when video_list is empty.
+func playbackCollectionEmpty(raw json.RawMessage) bool {
+	b := bytes.TrimSpace(raw)
+	for len(b) > 0 && b[0] == '"' {
+		var nested string
+		if json.Unmarshal(b, &nested) != nil {
+			return false
+		}
+		b = bytes.TrimSpace([]byte(nested))
+	}
+	return len(b) == 0 || string(b) == "null" || string(b) == "[]" || string(b) == "{}" || string(b) == `""`
 }
 
 // playbackItems accepts an array or a definition-keyed object. The outer collection and
