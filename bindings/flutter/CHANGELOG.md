@@ -1,3 +1,7 @@
+## 1.1.1
+
+- 见 [v1.1.1 的发布说明](https://github.com/xiaobei206/openhongguo/releases/tag/v1.1.1)。
+
 ## 1.1.0
 
 - 见 [v1.1.0 的发布说明](https://github.com/xiaobei206/openhongguo/releases/tag/v1.1.0)。
