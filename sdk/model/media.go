@@ -56,7 +56,6 @@ type Stream struct {
 	// BackupURL 是同一文件的第二个 CDN 地址。
 	URL        string   `json:"url,omitempty"`
 	BackupURL  string   `json:"backup_url,omitempty"`
-	BackupURLs []string `json:"backup_urls,omitempty"`
 	// HLS 标记 m3u8 播放列表；Dash 标记分段（DASH）的表示形式。
 	HLS       bool `json:"hls,omitempty"`
 	Dash      bool `json:"dash,omitempty"`
