@@ -980,163 +980,285 @@ func playbackItemsList(raw []json.RawMessage) ([]playbackItem, error) {
 // playbackItem is one representation. Resolution fields may sit on the item or
 // inside video_meta; the shipped model uses video_meta.
 type playbackItem struct {
-	MainURL     string          `json:"main_url"`
-	BackupURL   string          `json:"backup_url"`
-	BackupURL1  string          `json:"backup_url_1"`
-	BackupURL2  string          `json:"backup_url_2"`
+	MainURL     json.RawMessage `json:"main_url"`
+	BackupURL   json.RawMessage `json:"backup_url"`
+	BackupURL1  json.RawMessage `json:"backup_url_1"`
+	BackupURL2  json.RawMessage `json:"backup_url_2"`
 	HLS         json.RawMessage `json:"hls"`
-	M3U8        string          `json:"m3u8"`
+	M3U8        flexString      `json:"m3u8"`
 	Encrypt     json.RawMessage `json:"encrypt"`
 	EncryptInfo json.RawMessage `json:"encrypt_info"`
-	GearDESKey  string          `json:"gear_des_key"`
-	SpadeA      string          `json:"spade_a"`
-	Kid         string          `json:"kid"`
+	GearDESKey  flexString      `json:"gear_des_key"`
+	SpadeA      flexString      `json:"spade_a"`
+	Kid         flexString      `json:"kid"`
 	CheckInfo   json.RawMessage `json:"check_info"`
-	Encryption  string          `json:"encryption_method"`
-	Definition  string          `json:"definition"`
-	Quality     string          `json:"quality"`
-	QualityDesc string          `json:"quality_desc"`
-	Codec       string          `json:"codec_type"`
-	Width       int             `json:"vwidth"`
-	Height      int             `json:"vheight"`
-	Bitrate     int64           `json:"bitrate"`
-	Size        int64           `json:"size"`
-	VType       string          `json:"vtype"`
-	Meta        struct {
-		Definition  string `json:"definition"`
-		Quality     string `json:"quality"`
-		QualityDesc string `json:"quality_desc"`
-		Codec       string `json:"codec_type"`
-		Width       int    `json:"vwidth"`
-		Height      int    `json:"vheight"`
-		Bitrate     int64  `json:"bitrate"`
-		Size        int64  `json:"size"`
-		VType       string `json:"vtype"`
-	} `json:"video_meta"`
+	Encryption  flexString      `json:"encryption_method"`
+	Definition  flexString      `json:"definition"`
+	Quality     flexString      `json:"quality"`
+	QualityDesc flexString      `json:"quality_desc"`
+	Codec       flexString      `json:"codec_type"`
+	Width       flexInt         `json:"vwidth"`
+	Height      flexInt         `json:"vheight"`
+	Bitrate     flexInt64       `json:"bitrate"`
+	Size        flexInt64       `json:"size"`
+	VType       flexString      `json:"vtype"`
+	Meta        json.RawMessage `json:"video_meta"`
+}
+
+type playbackMeta struct {
+	Definition  flexString `json:"definition"`
+	Quality     flexString `json:"quality"`
+	QualityDesc flexString `json:"quality_desc"`
+	Codec       flexString `json:"codec_type"`
+	Width       flexInt    `json:"vwidth"`
+	Height      flexInt    `json:"vheight"`
+	Bitrate     flexInt64  `json:"bitrate"`
+	Size        flexInt64  `json:"size"`
+	VType       flexString `json:"vtype"`
+}
+
+func parsePlaybackMeta(raw json.RawMessage) playbackMeta {
+	var meta playbackMeta
+	if object := objectJSON(raw); len(object) > 0 {
+		_ = json.Unmarshal(object, &meta)
+	}
+	return meta
 }
 
 func (it playbackItem) stream(seed string) model.Stream {
+	meta := parsePlaybackMeta(it.Meta)
 	s := model.Stream{
-		Definition: firstNonEmpty(it.Meta.Definition, it.Definition),
-		Quality:    firstNonEmpty(it.Meta.Quality, it.Quality),
-		Codec:      firstNonEmpty(it.Meta.Codec, it.Codec),
-		Width:      firstInt(it.Meta.Width, it.Width),
-		Height:     firstInt(it.Meta.Height, it.Height),
-		Bitrate:    firstInt64(it.Meta.Bitrate, it.Bitrate),
-		Size:       firstInt64(it.Meta.Size, it.Size),
-		HLS:        jsonTruthy(it.HLS) || strings.TrimSpace(it.M3U8) != "",
-		Dash:       strings.EqualFold(it.Meta.VType, "dash") || strings.EqualFold(it.VType, "dash"),
+		Definition: firstNonEmpty(meta.Definition.String(), it.Definition.String()),
+		Quality:    firstNonEmpty(meta.Quality.String(), it.Quality.String()),
+		Codec:      firstNonEmpty(meta.Codec.String(), it.Codec.String()),
+		Width:      firstInt(int(meta.Width), int(it.Width)),
+		Height:     firstInt(int(meta.Height), int(it.Height)),
+		Bitrate:    firstInt64(int64(meta.Bitrate), int64(it.Bitrate)),
+		Size:       firstInt64(int64(meta.Size), int64(it.Size)),
+		HLS:        jsonTruthy(it.HLS) || strings.TrimSpace(it.M3U8.String()) != "",
+		Dash:       strings.EqualFold(meta.VType.String(), "dash") || strings.EqualFold(it.VType.String(), "dash"),
 	}
-	for _, value := range []string{it.MainURL, it.BackupURL, it.BackupURL1, it.BackupURL2} {
-		decoded, err := playbackURL(value, seed)
-		if err != nil {
-			continue
+	var urls []string
+	seen := make(map[string]struct{})
+	for _, raw := range []json.RawMessage{it.MainURL, it.BackupURL, it.BackupURL1, it.BackupURL2} {
+		for _, value := range playbackRawStrings(raw) {
+			decoded, err := playbackURL(value, seed)
+			if err != nil {
+				continue
+			}
+			if _, exists := seen[decoded]; exists {
+				continue
+			}
+			seen[decoded] = struct{}{}
+			urls = append(urls, decoded)
 		}
-		if s.URL == "" {
-			s.URL = decoded
-		} else if decoded != s.URL {
-			s.BackupURL = decoded
-			break
-		}
+	}
+	if len(urls) > 0 {
+		s.URL = urls[0]
+	}
+	if len(urls) > 1 {
+		s.BackupURL = urls[1]
+		s.BackupURLs = append([]string(nil), urls[1:]...)
 	}
 	protected, method := it.protection()
 	s.Protected = protected
 	s.Encryption = method
-	if s.Quality == "" && it.QualityDesc != "" {
-		s.Quality = it.QualityDesc
+	if s.Quality == "" {
+		s.Quality = it.QualityDesc.String()
 	}
-	if s.Definition == "" && strings.EqualFold(it.VType, "m3u8") {
+	if s.Definition == "" && strings.EqualFold(it.VType.String(), "m3u8") {
 		s.HLS = true
 	}
 	return s
 }
 
-// wrappedKey returns the opaque wrapped content key the player consumes. It is
-// kept out of Stream so a representation can never carry key material.
+// playbackRawStrings mirrors lvguo-core's play_address handling: a URL may be
+// a string, an array of candidate strings, or a JSON-encoded string containing
+// either form. The caller still validates/decode-checks every URL.
+func playbackRawStrings(raw json.RawMessage) []string {
+	b := bytes.TrimSpace(raw)
+	if len(b) == 0 || string(b) == "null" {
+		return nil
+	}
+	switch b[0] {
+	case '"':
+		var value string
+		if json.Unmarshal(b, &value) != nil {
+			return nil
+		}
+		value = strings.TrimSpace(value)
+		if value == "" {
+			return nil
+		}
+		nested := bytes.TrimSpace([]byte(value))
+		if len(nested) > 0 && (nested[0] == '[' || nested[0] == '{' || nested[0] == '"') {
+			if nested[0] == '[' || nested[0] == '{' {
+				return playbackRawStrings(nested)
+			}
+		}
+		return []string{value}
+	case '[':
+		var entries []json.RawMessage
+		if json.Unmarshal(b, &entries) != nil {
+			return nil
+		}
+		var out []string
+		for _, entry := range entries {
+			out = append(out, playbackRawStrings(entry)...)
+		}
+		return out
+	case '{':
+		var object map[string]json.RawMessage
+		if json.Unmarshal(b, &object) != nil {
+			return nil
+		}
+		for _, name := range []string{"url", "main_url", "url_list"} {
+			if values := playbackRawStrings(object[name]); len(values) > 0 {
+				return values
+			}
+		}
+		return nil
+	default:
+		return nil
+	}
+}
+
+// objectJSON accepts an object directly or a JSON-encoded string containing an
+// object, matching lvguo-core's object_or_json helper.
+func objectJSON(raw json.RawMessage) json.RawMessage {
+	b := bytes.TrimSpace(raw)
+	if len(b) == 0 || string(b) == "null" {
+		return nil
+	}
+	if b[0] == '"' {
+		var nested string
+		if json.Unmarshal(b, &nested) != nil {
+			return nil
+		}
+		b = bytes.TrimSpace([]byte(nested))
+	}
+	if len(b) == 0 || b[0] != '{' {
+		return nil
+	}
+	return b
+}
+
+// wrappedKey returns the opaque key material for this specific rendition.
+// It accepts encrypt_info as either an object or a JSON-encoded object.
 func (it playbackItem) wrappedKey() string {
-	if raw := nonEmptyJSON(it.EncryptInfo); len(raw) > 0 && raw[0] == '{' {
+	if raw := objectJSON(it.EncryptInfo); len(raw) > 0 {
 		var info struct {
-			SpadeA string `json:"spade_a"`
+			SpadeA flexString `json:"spade_a"`
 		}
 		if err := json.Unmarshal(raw, &info); err == nil {
-			if k := strings.TrimSpace(info.SpadeA); k != "" {
-				return k
+			if key := info.SpadeA.String(); key != "" {
+				return key
 			}
 		}
 	}
-	return strings.TrimSpace(it.SpadeA)
+	return it.SpadeA.String()
 }
 
-// protection reads the shipped client's encryption markers.
-// It returns only the scheme name, never key material.
+// protection follows lvguo-core's per-rendition rule: only the encrypt flag
+// on the rendition or encrypt_info marks a stream as encrypted. The key itself
+// stays in Playback's private parallel material list, never in Stream JSON.
 func (it playbackItem) protection() (bool, string) {
-	method := strings.TrimSpace(it.Encryption)
-	if raw := nonEmptyJSON(it.EncryptInfo); len(raw) > 0 && raw[0] == '{' {
+	method := it.Encryption.String()
+	protected := jsonTruthy(it.Encrypt)
+	if raw := objectJSON(it.EncryptInfo); len(raw) > 0 {
 		var info struct {
-			Encrypt bool   `json:"encrypt"`
-			Method  string `json:"encryption_method"`
-			Kid     string `json:"kid"`
-			SpadeA  string `json:"spade_a"`
+			Encrypt json.RawMessage `json:"encrypt"`
+			Method  flexString      `json:"encryption_method"`
 		}
 		if err := json.Unmarshal(raw, &info); err == nil {
+			protected = protected || jsonTruthy(info.Encrypt)
 			if method == "" {
-				method = strings.TrimSpace(info.Method)
-			}
-			if info.Encrypt || method != "" || info.Kid != "" || info.SpadeA != "" {
-				return true, method
+				method = info.Method.String()
 			}
 		}
-	} else if len(raw) > 0 {
-		// A non-object marker such as "protected" still marks the stream.
-		return true, method
 	}
-	if it.GearDESKey != "" || it.SpadeA != "" || it.Kid != "" || method != "" {
-		return true, method
-	}
-	if jsonTruthy(it.Encrypt) {
-		return true, method
-	}
-	if len(nonEmptyJSON(it.CheckInfo)) > 0 {
-		return true, method
-	}
-	return false, method
+	return protected, method
 }
 
-// playbackItems accepts video_list as an array or as an object keyed by
-// definition. Object keys are sorted so output order is stable.
+// playbackItems accepts a list, an object keyed by definition, or a JSON-encoded
+// string containing either. Individual entries may themselves be JSON strings.
 func playbackItems(raw json.RawMessage) ([]playbackItem, error) {
 	b := bytes.TrimSpace(raw)
+	for len(b) > 0 && b[0] == '"' {
+		var nested string
+		if err := json.Unmarshal(b, &nested); err != nil {
+			return nil, fmt.Errorf("playback model video_list is invalid: %w", err)
+		}
+		b = bytes.TrimSpace([]byte(nested))
+	}
 	if len(b) == 0 || string(b) == "null" {
 		return nil, fmt.Errorf("playback model unavailable")
 	}
-	var asList []playbackItem
-	if err := json.Unmarshal(b, &asList); err == nil {
-		if len(asList) == 0 {
-			return nil, fmt.Errorf("playback model unavailable")
+	if b[0] == '[' {
+		var rows []json.RawMessage
+		if err := json.Unmarshal(b, &rows); err != nil {
+			return nil, fmt.Errorf("playback model video_list is invalid: %w", err)
 		}
-		return asList, nil
+		return playbackItemsList(rows)
 	}
-	var asMap map[string]playbackItem
-	if err := json.Unmarshal(b, &asMap); err != nil {
+	if b[0] != '{' {
+		return nil, fmt.Errorf("playback model video_list is invalid")
+	}
+	var rows map[string]json.RawMessage
+	if err := json.Unmarshal(b, &rows); err != nil {
 		return nil, fmt.Errorf("playback model video_list is invalid: %w", err)
 	}
-	if len(asMap) == 0 {
+	if len(rows) == 0 {
 		return nil, fmt.Errorf("playback model unavailable")
 	}
-	keys := make([]string, 0, len(asMap))
-	for k := range asMap {
-		keys = append(keys, k)
+	keys := make([]string, 0, len(rows))
+	for key := range rows {
+		keys = append(keys, key)
 	}
 	sort.Strings(keys)
 	out := make([]playbackItem, 0, len(keys))
-	for _, k := range keys {
-		item := asMap[k]
-		if item.Definition == "" && item.Meta.Definition == "" {
-			item.Definition = k
+	for _, key := range keys {
+		item, err := decodePlaybackItem(rows[key])
+		if err != nil {
+			continue
+		}
+		meta := parsePlaybackMeta(item.Meta)
+		if item.Definition.String() == "" && meta.Definition.String() == "" {
+			item.Definition = flexString(key)
 		}
 		out = append(out, item)
 	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("playback model unavailable")
+	}
 	return out, nil
+}
+
+func playbackItemsList(rows []json.RawMessage) ([]playbackItem, error) {
+	out := make([]playbackItem, 0, len(rows))
+	for _, row := range rows {
+		item, err := decodePlaybackItem(row)
+		if err != nil {
+			continue
+		}
+		out = append(out, item)
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("playback model unavailable")
+	}
+	return out, nil
+}
+
+func decodePlaybackItem(raw json.RawMessage) (playbackItem, error) {
+	object := objectJSON(raw)
+	if len(object) == 0 {
+		return playbackItem{}, fmt.Errorf("playback representation is not an object")
+	}
+	var item playbackItem
+	if err := json.Unmarshal(object, &item); err != nil {
+		return playbackItem{}, fmt.Errorf("playback representation is not JSON: %w", err)
+	}
+	return item, nil
 }
 
 // nonEmptyJSON trims a raw JSON value and rejects null and empty containers.
