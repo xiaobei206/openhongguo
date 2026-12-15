@@ -173,3 +173,47 @@ func TestParsePlaybackUsesBackupURLListWhenMainURLIsSingle(t *testing.T) {
 		t.Fatalf("backup URL = %q", got.Streams[0].BackupURL)
 	}
 }
+
+
+func TestParsePlaybackAcceptsDirectVideoListAndEncodedRows(t *testing.T) {
+	metaBytes, err := json.Marshal(map[string]any{
+		"definition": "540p", "codec_type": "h264", "vwidth": "960", "vheight": "540",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rowBytes, err := json.Marshal(map[string]any{
+		"main_url":   "https://media.invalid/direct-node.mp4",
+		"video_meta": string(metaBytes),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Here data itself is the video model: there is no video_model wrapper, and
+	// the only rendition is a JSON-encoded string rather than an object.
+	raw, err := json.Marshal(map[string]any{
+		"code": 0,
+		"data": map[string]any{
+			"video_id":   "video",
+			"video_list": []string{string(rowBytes)},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := ParsePlayback(raw, "episode")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Streams) != 1 {
+		t.Fatalf("streams = %+v", got.Streams)
+	}
+	stream := got.Streams[0]
+	if stream.URL != "https://media.invalid/direct-node.mp4" {
+		t.Fatalf("URL = %q", stream.URL)
+	}
+	if stream.Definition != "540p" || stream.Codec != "h264" || stream.Width != 960 || stream.Height != 540 {
+		t.Fatalf("metadata = %+v", stream)
+	}
+}
