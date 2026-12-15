@@ -829,7 +829,17 @@ func ParsePlayback(raw []byte, episodeID string) (*model.Playback, error) {
 	}
 	body, err := playbackObject(entry["video_model"])
 	if err != nil {
-		return nil, err
+		// Some routes return the rendition model directly on the episode node
+		// instead of nesting it under video_model. Keep the same parser below.
+		_, hasVideoList := entry["video_list"]
+		_, hasDynamicVideo := entry["dynamic_video"]
+		if !hasVideoList && !hasDynamicVideo {
+			return nil, err
+		}
+		body, err = json.Marshal(entry)
+		if err != nil {
+			return nil, fmt.Errorf("playback model is not JSON: %w", err)
+		}
 	}
 	var video struct {
 		Status     flexInt         `json:"status"`
@@ -1195,8 +1205,8 @@ func (it playbackItem) protection() (bool, string) {
 	return false, method
 }
 
-// playbackItems accepts an array or a definition-keyed object. The outer collection may
-// be JSON-encoded as a string; individual rendition rows must remain JSON objects.
+// playbackItems accepts an array or a definition-keyed object. The outer collection and
+// individual rendition rows may be JSON-encoded strings containing their normal JSON shape.
 func playbackItems(raw json.RawMessage) ([]playbackItem, error) {
 	b := bytes.TrimSpace(raw)
 	for len(b) > 0 && b[0] == '"' {
@@ -1233,8 +1243,8 @@ func playbackItems(raw json.RawMessage) ([]playbackItem, error) {
 	sort.Strings(keys)
 	out := make([]playbackItem, 0, len(keys))
 	for _, key := range keys {
-		var item playbackItem
-		if err := json.Unmarshal(rows[key], &item); err != nil {
+		item, err := decodePlaybackItem(rows[key])
+		if err != nil {
 			continue
 		}
 		meta := parsePlaybackMeta(item.Meta)
@@ -1252,9 +1262,9 @@ func playbackItems(raw json.RawMessage) ([]playbackItem, error) {
 func playbackItemsList(rows []json.RawMessage) ([]playbackItem, error) {
 	out := make([]playbackItem, 0, len(rows))
 	for _, row := range rows {
-		var item playbackItem
-		if err := json.Unmarshal(row, &item); err != nil {
-			return nil, fmt.Errorf("playback representation is not JSON: %w", err)
+		item, err := decodePlaybackItem(row)
+		if err != nil {
+			return nil, err
 		}
 		out = append(out, item)
 	}
@@ -1262,6 +1272,18 @@ func playbackItemsList(rows []json.RawMessage) ([]playbackItem, error) {
 		return nil, fmt.Errorf("playback model unavailable")
 	}
 	return out, nil
+}
+
+func decodePlaybackItem(raw json.RawMessage) (playbackItem, error) {
+	object := objectJSON(raw)
+	if len(object) == 0 {
+		return playbackItem{}, fmt.Errorf("playback representation is not an object")
+	}
+	var item playbackItem
+	if err := json.Unmarshal(object, &item); err != nil {
+		return playbackItem{}, fmt.Errorf("playback representation is not JSON: %w", err)
+	}
+	return item, nil
 }
 
 // nonEmptyJSON trims a raw JSON value and rejects null and empty containers.
