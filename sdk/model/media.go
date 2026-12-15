@@ -17,20 +17,23 @@ type Playback struct {
 	DurationSeconds int    `json:"duration_seconds,omitempty"`
 	// ExpiresAt 是流 URL 失效的时间，单位是 unix 秒。
 	ExpiresAt int64 `json:"expires_at,omitempty"`
-	// Protected 标记加密的分集；参见 Stream.Protected。
+	// Protected 标记剧集中至少有一个受保护的清晰度；每条流另有自己的 Protected 标记。
 	Protected bool     `json:"protected"`
 	Streams   []Stream `json:"streams"`
 	// AudioURL 是分段（DASH）作品（如长片电影）的独立音轨。
 	// 单文件的表示形式留空。
 	AudioURL string `json:"audio_url,omitempty"`
-	// KeyMaterial 是服务端包装过的内容密钥（encrypt_info.spade_a）。
-	// 它是不透明的 DRM 材料：从不序列化、不写日志、不复制进流，
-	// 只有解密路径读取它。
+	// KeyMaterial 是旧 API 兼容字段：首个可用的服务端包装密钥。
+	// 新代码应按选中的清晰度使用 StreamKeyMaterials / sdk.ContentKeyForStream。
+	// 该字段只供本地解密路径使用，不会序列化。
 	KeyMaterial string `json:"-"`
+	// StreamKeyMaterials 与 Streams 按索引一一对应。每种清晰度的 spade_a
+	// 可能不同，必须在选择清晰度后再解析；它们不进入 JSON 响应。
+	StreamKeyMaterials []string `json:"-"`
 }
 
 // ContentKey 是受保护播放模型的 CENC（cenc-aes-ctr）内容密钥，
-// 由 sdk.ContentKey 还原。
+// 由 sdk.ContentKey 或 sdk.ContentKeyForStream 还原。
 type ContentKey struct {
 	// Hex 是 16 字节 AES 密钥的小写十六进制形式，
 	// 即 ffmpeg 的 -decryption_key 和播放器的 ClearKey 配置接受的形式。
@@ -39,9 +42,8 @@ type ContentKey struct {
 	Version string `json:"version,omitempty"`
 }
 
-// Stream 是媒体模型中的一个表示形式。Protected
-// 标记官方客户端在内部解密的表示形式；sdk.ContentKey 从模型的 KeyMaterial
-// 还原它的密钥。
+// Stream 是媒体模型中的一个表示形式。Protected 标记此清晰度是否需要本地解密。
+// 密钥材料不复制进 Stream 或序列化输出；按 Streams 索引保存于 Playback。
 type Stream struct {
 	// Definition 是分辨率标签（"720p"）；Quality 是服务端的画质标签
 	// （"normal"）。
@@ -53,9 +55,10 @@ type Stream struct {
 	// Bitrate 的单位是 bit/s；Size 是文件大小，单位是字节。
 	Bitrate int64 `json:"bitrate,omitempty"`
 	Size    int64 `json:"size,omitempty"`
-	// BackupURL 是同一文件的第二个 CDN 地址。
-	URL       string `json:"url,omitempty"`
-	BackupURL string `json:"backup_url,omitempty"`
+	// BackupURL 是同一文件的首个备用 CDN 地址。BackupURLs 按优先顺序保留全部备用地址。
+	URL        string   `json:"url,omitempty"`
+	BackupURL  string   `json:"backup_url,omitempty"`
+	BackupURLs []string `json:"backup_urls,omitempty"`
 	// HLS 标记 m3u8 播放列表；Dash 标记分段（DASH）的表示形式。
 	HLS       bool `json:"hls,omitempty"`
 	Dash      bool `json:"dash,omitempty"`
