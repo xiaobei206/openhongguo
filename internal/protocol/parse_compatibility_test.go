@@ -217,7 +217,6 @@ func TestParsePlaybackAcceptsDirectVideoListAndEncodedRows(t *testing.T) {
 	}
 }
 
-
 func TestParsePlaybackUsesDynamicModelWhenVideoListEncodedEmpty(t *testing.T) {
 	videoRow, err := json.Marshal(map[string]any{
 		"main_url": "https://media.invalid/dynamic-video.mp4",
