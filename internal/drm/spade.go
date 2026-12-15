@@ -28,7 +28,14 @@ type Key struct {
 
 // Derive recovers the content key from a base64 spade_a value.
 func Derive(spadeA string) (Key, error) {
-	raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(spadeA))
+	material := strings.TrimSpace(spadeA)
+	raw, err := base64.StdEncoding.DecodeString(material)
+	// The current lvguo-core parser accepts both standard padded Base64 and
+	// standard Base64 without "=" padding. Keep the unpadded fallback narrow:
+	// malformed strings that already contain padding must not be normalized.
+	if err != nil && !strings.Contains(material, "=") {
+		raw, err = base64.RawStdEncoding.DecodeString(material)
+	}
 	if err != nil || len(raw) < 4 {
 		return Key{}, ErrInvalidMaterial
 	}
