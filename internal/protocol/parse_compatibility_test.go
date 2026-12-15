@@ -152,7 +152,7 @@ func TestParsePlaybackUsesBackupURLListWhenMainURLIsSingle(t *testing.T) {
 		"video_list": []any{map[string]any{
 			"main_url":        "https://media.invalid/primary.mp4",
 			"backup_url_list": []string{"https://media.invalid/backup-a.mp4", "https://media.invalid/backup-b.mp4"},
-			"video_meta": map[string]any{"definition": "720p", "codec_type": "h264"},
+			"video_meta":      map[string]any{"definition": "720p", "codec_type": "h264"},
 		}},
 	})
 	if err != nil {
@@ -173,7 +173,6 @@ func TestParsePlaybackUsesBackupURLListWhenMainURLIsSingle(t *testing.T) {
 		t.Fatalf("backup URL = %q", got.Streams[0].BackupURL)
 	}
 }
-
 
 func TestParsePlaybackAcceptsDirectVideoListAndEncodedRows(t *testing.T) {
 	metaBytes, err := json.Marshal(map[string]any{
