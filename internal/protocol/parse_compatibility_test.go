@@ -68,3 +68,202 @@ func TestParsePlaybackKeepsByteVC1AndHEVC(t *testing.T) {
 		t.Fatalf("streams = %+v", got.Streams)
 	}
 }
+
+func TestParsePlaybackAcceptsWrappedModelsAndURLCandidates(t *testing.T) {
+	metaBytes, err := json.Marshal(map[string]any{
+		"definition": "720p", "codec_type": "h264", "vwidth": "1280", "vheight": "720", "bitrate": "2400000",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rowsBytes, err := json.Marshal([]any{map[string]any{
+		"main_url":        []string{"https://media.invalid/main.mp4", "https://media.invalid/main-cdn.mp4"},
+		"backup_url_list": []string{"https://media.invalid/backup-a.mp4", "https://media.invalid/backup-b.mp4"},
+		"video_meta":      string(metaBytes),
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	modelBytes, err := json.Marshal(map[string]any{"video_id": "video", "video_list": string(rowsBytes)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(map[string]any{
+		"code": 0, "data": map[string]any{"video_model": string(modelBytes)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := ParsePlayback(raw, "episode")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Streams) != 1 {
+		t.Fatalf("streams = %+v", got.Streams)
+	}
+	stream := got.Streams[0]
+	if stream.URL != "https://media.invalid/main.mp4" {
+		t.Fatalf("primary URL = %q", stream.URL)
+	}
+	if stream.Definition != "720p" || stream.Codec != "h264" || stream.Width != 1280 || stream.Height != 720 || stream.Bitrate != 2400000 {
+		t.Fatalf("metadata = %+v", stream)
+	}
+	if stream.BackupURL != "https://media.invalid/main-cdn.mp4" {
+		t.Fatalf("backup URL = %q", stream.BackupURL)
+	}
+}
+
+func TestParsePlaybackAcceptsJSONEncodedGroupedEpisode(t *testing.T) {
+	modelBytes, err := json.Marshal(map[string]any{
+		"video_id": "video",
+		"video_list": []any{map[string]any{
+			"main_url":   "https://media.invalid/episode.mp4",
+			"video_meta": map[string]any{"definition": "540p", "codec_type": "h264"},
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rowBytes, err := json.Marshal(map[string]any{"video_model": string(modelBytes)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	groupBytes, err := json.Marshal(map[string]any{"episode-42": string(rowBytes)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(map[string]any{"code": 0, "data": map[string]any{"video_model_data": string(groupBytes)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := ParsePlayback(raw, "episode-42")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Streams) != 1 || got.Streams[0].URL != "https://media.invalid/episode.mp4" {
+		t.Fatalf("playback = %+v", got)
+	}
+}
+
+func TestParsePlaybackUsesBackupURLListWhenMainURLIsSingle(t *testing.T) {
+	modelBytes, err := json.Marshal(map[string]any{
+		"video_list": []any{map[string]any{
+			"main_url":        "https://media.invalid/primary.mp4",
+			"backup_url_list": []string{"https://media.invalid/backup-a.mp4", "https://media.invalid/backup-b.mp4"},
+			"video_meta":      map[string]any{"definition": "720p", "codec_type": "h264"},
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(map[string]any{"code": 0, "data": map[string]any{"video_model": string(modelBytes)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := ParsePlayback(raw, "episode")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Streams) != 1 {
+		t.Fatalf("streams = %+v", got.Streams)
+	}
+	if got.Streams[0].BackupURL != "https://media.invalid/backup-a.mp4" {
+		t.Fatalf("backup URL = %q", got.Streams[0].BackupURL)
+	}
+}
+
+func TestParsePlaybackAcceptsDirectVideoListAndEncodedRows(t *testing.T) {
+	metaBytes, err := json.Marshal(map[string]any{
+		"definition": "540p", "codec_type": "h264", "vwidth": "960", "vheight": "540",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rowBytes, err := json.Marshal(map[string]any{
+		"main_url":   "https://media.invalid/direct-node.mp4",
+		"video_meta": string(metaBytes),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Here data itself is the video model: there is no video_model wrapper, and
+	// the only rendition is a JSON-encoded string rather than an object.
+	raw, err := json.Marshal(map[string]any{
+		"code": 0,
+		"data": map[string]any{
+			"video_id":   "video",
+			"video_list": []string{string(rowBytes)},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := ParsePlayback(raw, "episode")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Streams) != 1 {
+		t.Fatalf("streams = %+v", got.Streams)
+	}
+	stream := got.Streams[0]
+	if stream.URL != "https://media.invalid/direct-node.mp4" {
+		t.Fatalf("URL = %q", stream.URL)
+	}
+	if stream.Definition != "540p" || stream.Codec != "h264" || stream.Width != 960 || stream.Height != 540 {
+		t.Fatalf("metadata = %+v", stream)
+	}
+}
+
+func TestParsePlaybackUsesDynamicModelWhenVideoListEncodedEmpty(t *testing.T) {
+	videoRow, err := json.Marshal(map[string]any{
+		"main_url": "https://media.invalid/dynamic-video.mp4",
+		"video_meta": map[string]any{
+			"definition": "720p", "codec_type": "h264", "width": "1280", "height": "720",
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	audioRow, err := json.Marshal(map[string]any{
+		"main_url": []string{"https://media.invalid/dynamic-audio.m4a"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dynamicBytes, err := json.Marshal(map[string]any{
+		"dynamic_video_list": []string{string(videoRow)},
+		"dynamic_audio_list": []string{string(audioRow)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	modelBytes, err := json.Marshal(map[string]any{
+		"video_id": "video", "video_list": "[]", "dynamic_video": string(dynamicBytes),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(map[string]any{
+		"code": 0, "data": map[string]any{"video_model": string(modelBytes)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := ParsePlayback(raw, "episode")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Streams) != 1 || got.Streams[0].URL != "https://media.invalid/dynamic-video.mp4" {
+		t.Fatalf("streams = %+v", got.Streams)
+	}
+	if got.Streams[0].Width != 1280 || got.Streams[0].Height != 720 {
+		t.Fatalf("metadata = %+v", got.Streams[0])
+	}
+	if got.AudioURL != "https://media.invalid/dynamic-audio.m4a" {
+		t.Fatalf("audio URL = %q", got.AudioURL)
+	}
+}
