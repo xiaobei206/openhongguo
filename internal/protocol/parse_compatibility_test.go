@@ -98,18 +98,9 @@ func TestParsePlaybackAcceptsWrappedModelsAndURLCandidates(t *testing.T) {
 	if stream.Definition != "720p" || stream.Codec != "h264" || stream.Width != 1280 || stream.Height != 720 || stream.Bitrate != 2400000 {
 		t.Fatalf("metadata = %+v", stream)
 	}
-	wantBackups := []string{
-		"https://media.invalid/main-cdn.mp4",
-		"https://media.invalid/backup-a.mp4",
-		"https://media.invalid/backup-b.mp4",
+	if stream.BackupURL != "https://media.invalid/main-cdn.mp4" {
+		t.Fatalf("backup URL = %q", stream.BackupURL)
 	}
-	if len(stream.BackupURLs) != len(wantBackups) {
-		t.Fatalf("backup URLs = %#v", stream.BackupURLs)
-	}
-	for i, want := range wantBackups {
-		if stream.BackupURLs[i] != want { t.Fatalf("backup URLs = %#v; want %#v", stream.BackupURLs, wantBackups) }
-	}
-	if stream.BackupURL != wantBackups[0] { t.Fatalf("legacy backup URL = %q", stream.BackupURL) }
 }
 
 func TestParsePlaybackAcceptsJSONEncodedGroupedEpisode(t *testing.T) {
@@ -132,5 +123,25 @@ func TestParsePlaybackAcceptsJSONEncodedGroupedEpisode(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	if len(got.Streams) != 1 || got.Streams[0].URL != "https://media.invalid/episode.mp4" {
 		t.Fatalf("playback = %+v", got)
+	}
+}
+
+
+func TestParsePlaybackUsesBackupURLListWhenMainURLIsSingle(t *testing.T) {
+	modelBytes, err := json.Marshal(map[string]any{
+		"video_list": []any{map[string]any{
+			"main_url": "https://media.invalid/primary.mp4",
+			"backup_url_list": []string{"https://media.invalid/backup-a.mp4", "https://media.invalid/backup-b.mp4"},
+			"video_meta": map[string]any{"definition":"720p","codec_type":"h264"},
+		}},
+	})
+	if err != nil { t.Fatal(err) }
+	raw, err := json.Marshal(map[string]any{"code":0,"data":map[string]any{"video_model":string(modelBytes)}})
+	if err != nil { t.Fatal(err) }
+	got, err := ParsePlayback(raw, "episode")
+	if err != nil { t.Fatal(err) }
+	if len(got.Streams) != 1 { t.Fatalf("streams = %+v", got.Streams) }
+	if got.Streams[0].BackupURL != "https://media.invalid/backup-a.mp4" {
+		t.Fatalf("backup URL = %q", got.Streams[0].BackupURL)
 	}
 }
