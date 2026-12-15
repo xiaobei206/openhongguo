@@ -1000,19 +1000,6 @@ func objectJSON(raw json.RawMessage) json.RawMessage {
 	return b
 }
 
-// playbackItemsList parses a pre-decoded list of representation objects.
-func playbackItemsList(raw []json.RawMessage) ([]playbackItem, error) {
-	items := make([]playbackItem, 0, len(raw))
-	for _, entry := range raw {
-		var item playbackItem
-		if err := json.Unmarshal(entry, &item); err != nil {
-			return nil, fmt.Errorf("playback representation is not JSON: %w", err)
-		}
-		items = append(items, item)
-	}
-	return items, nil
-}
-
 // playbackItem is one representation. Non-key metadata can be numeric/string encoded,
 // and URL fields may hold a string, a list of strings, or a small URL wrapper object.
 // Key-material fields intentionally retain the original shape and handling.
