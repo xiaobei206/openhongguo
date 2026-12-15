@@ -1085,7 +1085,6 @@ func (it playbackItem) stream(seed string) model.Stream {
 	}
 	if len(candidates) > 1 {
 		s.BackupURL = candidates[1]
-		s.BackupURLs = append([]string(nil), candidates[1:]...)
 	}
 	protected, method := it.protection()
 	s.Protected = protected
