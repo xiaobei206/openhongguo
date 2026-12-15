@@ -1,3 +1,8 @@
+## 1.1.3
+
+- Fix false-positive DRM detection for clear video_tab renditions that carry legacy `gear_des_key` or `check_info` metadata without explicit encryption markers.
+- Add a regression test; explicit encryption markers and protected-media key handling remain unchanged.
+
 ## 1.1.2
 
 - Improve tolerance for JSON-encoded playback model/group objects and metadata, including string-encoded `video_meta` and numeric fields.
