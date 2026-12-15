@@ -268,26 +268,25 @@ func TestParsePlaybackUsesDynamicModelWhenVideoListEncodedEmpty(t *testing.T) {
 	}
 }
 
-
 // TestParsePlaybackDoesNotInferDRMFromLegacyMetadata verifies that legacy
 // gear_des_key/check_info fields alone do not turn a clear MP4 into protected
 // media. Such rows are present in some clear video_tab playback models.
 func TestParsePlaybackDoesNotInferDRMFromLegacyMetadata(t *testing.T) {
 	model, err := json.Marshal(map[string]any{
-		"status": 10,
-		"video_id": "clear-video-tab-episode",
-		"media_type": "video",
+		"status":         10,
+		"video_id":       "clear-video-tab-episode",
+		"media_type":     "video",
 		"video_duration": 64.12,
 		"video_list": []any{map[string]any{
-			"main_url": "https://media.invalid/clear-episode31.mp4",
+			"main_url":     "https://media.invalid/clear-episode31.mp4",
 			"gear_des_key": "legacy-metadata-not-a-content-key",
-			"check_info": map[string]any{"check_info": "segment metadata"},
+			"check_info":   map[string]any{"check_info": "segment metadata"},
 			"video_meta": map[string]any{
 				"definition": "720p",
 				"codec_type": "bytevc1",
-				"vwidth": 1280,
-				"vheight": 720,
-				"bitrate": 1800000,
+				"vwidth":     1280,
+				"vheight":    720,
+				"bitrate":    1800000,
 			},
 		}},
 	})
