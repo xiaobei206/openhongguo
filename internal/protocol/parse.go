@@ -770,14 +770,22 @@ func ParsePlayback(raw []byte, episodeID string) (*model.Playback, error) {
 			if !ok {
 				continue
 			}
+			groupBytes := objectJSON(group)
+			if len(groupBytes) == 0 {
+				continue
+			}
 			var grouped map[string]json.RawMessage
-			if err := json.Unmarshal(group, &grouped); err != nil {
-				return nil, fmt.Errorf("playback %s group is not an object: %w", groupName, err)
+			if err := json.Unmarshal(groupBytes, &grouped); err != nil {
+				continue
 			}
 			if row, ok := grouped[episodeID]; ok {
+				rowBytes := objectJSON(row)
+				if len(rowBytes) == 0 {
+					continue
+				}
 				var decoded map[string]json.RawMessage
-				if err := json.Unmarshal(row, &decoded); err != nil {
-					return nil, fmt.Errorf("playback entry is not an object: %w", err)
+				if err := json.Unmarshal(rowBytes, &decoded); err != nil {
+					continue
 				}
 				entry = decoded
 				selected = true
@@ -794,8 +802,12 @@ func ParsePlayback(raw []byte, episodeID string) (*model.Playback, error) {
 			if !ok {
 				return nil, fmt.Errorf("playback model missing for requested episode")
 			}
+			rowBytes := objectJSON(row)
+			if len(rowBytes) == 0 {
+				return nil, fmt.Errorf("playback entry is not an object")
+			}
 			var decoded map[string]json.RawMessage
-			if err := json.Unmarshal(row, &decoded); err != nil {
+			if err := json.Unmarshal(rowBytes, &decoded); err != nil {
 				return nil, fmt.Errorf("playback entry is not an object: %w", err)
 			}
 			entry = decoded
@@ -849,7 +861,7 @@ func ParsePlayback(raw []byte, episodeID string) (*model.Playback, error) {
 			VideoList []json.RawMessage `json:"dynamic_video_list"`
 			AudioList []json.RawMessage `json:"dynamic_audio_list"`
 		}
-		if raw := nonEmptyJSON(video.Dynamic); len(raw) > 0 {
+		if raw := objectJSON(video.Dynamic); len(raw) > 0 {
 			if err := json.Unmarshal(raw, &dynamic); err != nil {
 				return nil, fmt.Errorf("playback dynamic model is not JSON: %w", err)
 			}
@@ -910,27 +922,21 @@ func ParsePlayback(raw []byte, episodeID string) (*model.Playback, error) {
 		filteredKeys = append(filteredKeys, streamKeyMaterials[i])
 	}
 	out.Streams = filtered
+	out.StreamKeyMaterials = append([]string(nil), filteredKeys...)
 	out.AudioURL = audioURL
-	hasProtected, hasClear := false, false
+	hasProtected := false
 	for i, stream := range out.Streams {
 		if !stream.Protected {
-			hasClear = true
 			continue
 		}
 		hasProtected = true
-		key := filteredKeys[i]
-		if key == "" {
-			continue
-		}
-		if out.KeyMaterial == "" {
-			out.KeyMaterial = key
-		} else if out.KeyMaterial != key {
-			return nil, fmt.Errorf("protected playback representations do not share key material")
+		if out.KeyMaterial == "" && filteredKeys[i] != "" {
+			out.KeyMaterial = filteredKeys[i]
 		}
 	}
-	if hasProtected && hasClear {
-		return nil, fmt.Errorf("playback model mixes protected and clear streams")
-	}
+	// Core keeps protection/key material on each rendition. A model may contain
+	// both clear and protected renditions, and different renditions may carry
+	// different wrapped materials; the selected rendition determines the key.
 	out.Protected = hasProtected
 	return out, nil
 }
