@@ -1,3 +1,9 @@
+## 1.1.2
+
+- Improve tolerance for JSON-encoded playback model/group objects and metadata, including string-encoded `video_meta` and numeric fields.
+- Parse array/object forms of `video_list` and URL candidate lists, and retain the existing primary/backup URL contract.
+- Add regression tests for wrapped episode responses and backup URL list variants. Existing protected-media key handling is unchanged.
+
 ## 1.1.1
 
 - 见 [v1.1.1 的发布说明](https://github.com/xiaobei206/openhongguo/releases/tag/v1.1.1)。
