@@ -216,3 +216,55 @@ func TestParsePlaybackAcceptsDirectVideoListAndEncodedRows(t *testing.T) {
 		t.Fatalf("metadata = %+v", stream)
 	}
 }
+
+
+func TestParsePlaybackUsesDynamicModelWhenVideoListEncodedEmpty(t *testing.T) {
+	videoRow, err := json.Marshal(map[string]any{
+		"main_url": "https://media.invalid/dynamic-video.mp4",
+		"video_meta": map[string]any{
+			"definition": "720p", "codec_type": "h264", "width": "1280", "height": "720",
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	audioRow, err := json.Marshal(map[string]any{
+		"main_url": []string{"https://media.invalid/dynamic-audio.m4a"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dynamicBytes, err := json.Marshal(map[string]any{
+		"dynamic_video_list": []string{string(videoRow)},
+		"dynamic_audio_list": []string{string(audioRow)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	modelBytes, err := json.Marshal(map[string]any{
+		"video_id": "video", "video_list": "[]", "dynamic_video": string(dynamicBytes),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(map[string]any{
+		"code": 0, "data": map[string]any{"video_model": string(modelBytes)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := ParsePlayback(raw, "episode")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Streams) != 1 || got.Streams[0].URL != "https://media.invalid/dynamic-video.mp4" {
+		t.Fatalf("streams = %+v", got.Streams)
+	}
+	if got.Streams[0].Width != 1280 || got.Streams[0].Height != 720 {
+		t.Fatalf("metadata = %+v", got.Streams[0])
+	}
+	if got.AudioURL != "https://media.invalid/dynamic-audio.m4a" {
+		t.Fatalf("audio URL = %q", got.AudioURL)
+	}
+}
