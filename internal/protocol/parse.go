@@ -1202,13 +1202,14 @@ func (it playbackItem) protection() (bool, string) {
 		// A non-object marker such as "protected" still marks the stream.
 		return true, method
 	}
-	if it.GearDESKey != "" || it.SpadeA != "" || it.Kid != "" || method != "" {
+	// gear_des_key and check_info are legacy rendition metadata, not
+	// definitive encryption markers by themselves. Clear video_tab models can
+	// carry both fields; requiring ContentKey for them makes an otherwise
+	// playable clear MP4 fail before it reaches the media player.
+	if it.SpadeA != "" || it.Kid != "" || method != "" {
 		return true, method
 	}
 	if jsonTruthy(it.Encrypt) {
-		return true, method
-	}
-	if len(nonEmptyJSON(it.CheckInfo)) > 0 {
 		return true, method
 	}
 	return false, method
