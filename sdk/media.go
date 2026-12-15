@@ -537,20 +537,62 @@ func (c *Client) resolveVideoTab(ctx context.Context, p *DeviceProfile, episodeI
 	return nil, lastErr
 }
 
-// ContentKey 从播放模型算出加密分集的内容密钥。
-// 播放模型就是 ResolvePlayback 连同 ErrDRMProtected 一起返回的那个。这是纯本地计算：
-// 按官方播放器的方式从模型的 KeyMaterial 解包出密钥，不再发出任何请求。
-// 模型的所有流共用这个密钥（同一集的每种清晰度都带有相同的 spade_a 和 kid，
-// 2026-10-24 观察）。
-//
-// 未加密的模型返回 ErrNotProtected；当前版本无法解包的密钥材料返回
-// ErrDRMProtected。
+// ContentKeyForStream derives the key for one selected rendition. The index
+// is the index of that rendition in Playback.Streams, and its paired wrapped
+// material comes from the same upstream video_list entry.
+func ContentKeyForStream(pb *model.Playback, streamIndex int) (model.ContentKey, error) {
+	if pb == nil {
+		return model.ContentKey{}, fmt.Errorf("playback model is missing")
+	}
+	if streamIndex < 0 || streamIndex >= len(pb.Streams) {
+		return model.ContentKey{}, fmt.Errorf("playback stream index out of range")
+	}
+	if !pb.Streams[streamIndex].Protected {
+		return model.ContentKey{}, ErrNotProtected
+	}
+	material := ""
+	if len(pb.StreamKeyMaterials) == len(pb.Streams) {
+		material = pb.StreamKeyMaterials[streamIndex]
+	} else {
+		// Compatibility for callers constructing Playback by hand or holding a
+		// model produced before per-rendition key materials were added.
+		material = pb.KeyMaterial
+	}
+	if strings.TrimSpace(material) == "" {
+		return model.ContentKey{}, fmt.Errorf("%w: missing key material for stream %d", ErrDRMProtected, streamIndex)
+	}
+	k, err := drm.Derive(material)
+	if err != nil {
+		return model.ContentKey{}, fmt.Errorf("%w: %v", ErrDRMProtected, err)
+	}
+	return model.ContentKey{Hex: k.Hex, Version: k.Version}, nil
+}
+
+// ContentKey is the backwards-compatible model-level helper. It returns the
+// first stream key that can be derived; code selecting a particular rendition
+// should call ContentKeyForStream with that rendition's index.
 func ContentKey(pb *model.Playback) (model.ContentKey, error) {
 	if pb == nil {
 		return model.ContentKey{}, fmt.Errorf("playback model is missing")
 	}
 	if !pb.Protected {
 		return model.ContentKey{}, ErrNotProtected
+	}
+	if len(pb.StreamKeyMaterials) == len(pb.Streams) && len(pb.Streams) > 0 {
+		var lastErr error
+		for i, stream := range pb.Streams {
+			if !stream.Protected {
+				continue
+			}
+			key, err := ContentKeyForStream(pb, i)
+			if err == nil {
+				return key, nil
+			}
+			lastErr = err
+		}
+		if lastErr != nil {
+			return model.ContentKey{}, lastErr
+		}
 	}
 	k, err := drm.Derive(pb.KeyMaterial)
 	if err != nil {
