@@ -1279,3 +1279,36 @@ func TestParsePlaybackChecksNextGroupWhenDynamicGroupOmitsEpisode(t *testing.T) 
 		t.Fatalf("playback = %+v", pb)
 	}
 }
+
+
+func TestParseSeriesFollowedCountAcceptsNumericStringsAndClampsNegative(t *testing.T) {
+	tests := []struct {
+		name     string
+		rawValue string
+		want     int64
+	}{
+		{name: "number", rawValue: `42`, want: 42},
+		{name: "numeric string", rawValue: `"42"`, want: 42},
+		{name: "negative", rawValue: `-7`, want: 0},
+		{name: "nonnumeric string", rawValue: `"unknown"`, want: 0},
+		{name: "null", rawValue: `null`, want: 0},
+		{name: "missing", rawValue: "", want: 0},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			countField := ""
+			if tt.rawValue != "" {
+				countField = `,"followed_cnt":` + tt.rawValue
+			}
+			raw := []byte(`{"code":0,"data":{"video_data":{"series_id_str":"7100000000000101","series_title":"Fixture count"` + countField + `}}}`)
+			series, _, err := ParseSeries(raw)
+			if err != nil {
+				t.Fatalf("ParseSeries: %v", err)
+			}
+			if series.FollowCount != tt.want {
+				t.Fatalf("FollowCount = %d, want %d", series.FollowCount, tt.want)
+			}
+		})
+	}
+}
