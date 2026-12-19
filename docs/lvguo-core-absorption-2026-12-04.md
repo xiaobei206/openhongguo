@@ -664,4 +664,6 @@ Actions 仍没有当前代码提交的执行记录，最近的全平台成功 SH
 
 - 本轮修改 `internal/protocol/parse.go`：`wireSeriesData.FollowCnt` 改用既有宽容整数解析类型，`parseSeriesPayload` 将负计数钳制为 0；未改变 DRM/内容密钥、签名算法、请求身份或播放路由。
 - 本轮在 `internal/protocol/parse_test.go` 增加 6 种 `followed_cnt` JSON 形态的解析回归测试。
-- 源码变更：[`68dce5d309d0d4f157c426c0093e22667d587687`](https://github.com/xiaobei206/openhongguo/commit/68dce5d309d0d4f157c426c0093e22667d587687)；测试变更：[`3aaf5ebf68eff9c0088283cfd3168b215e1815a8`](https://github.com/xiaobei206/openhongguo/commit/3aaf5ebf68eff9c0088283cfd3168b215e1815a8)。写入本文时，该测试提交的 GitHub Actions `ci` 尚在排队/执行中；应以实际 CI 结果及 v1.1.4 发布工作流的构建/测试结果更新验证状态，不能把源码审阅等同于线上或实机验证成功。
+- 源码变更：[`68dce5d309d0d4f157c426c0093e22667d587687`](https://github.com/xiaobei206/openhongguo/commit/68dce5d309d0d4f157c426c0093e22667d587687)；回归测试变更：[`3aaf5ebf68eff9c0088283cfd3168b215e1815a8`](https://github.com/xiaobei206/openhongguo/commit/3aaf5ebf68eff9c0088283cfd3168b215e1815a8)；格式修正：[`40f4ce4d39363862a61a58214d05f211ad419648`](https://github.com/xiaobei206/openhongguo/commit/40f4ce4d39363862a61a58214d05f211ad419648)。
+- GitHub Actions `ci` run [#249](https://github.com/xiaobei206/openhongguo/actions/runs/50501120533) 已成功：生成的 SDK 类型/文档检查、Go 格式检查、`go vet ./...`、`go test ./...`、嵌套移动端 Go 模块测试、WASM `vet`、Node build/test/pack 及 signer 编译均通过。
+- 该 CI 是源码与自动化测试证据，不代表真实上游服务、特定媒体或实机播放已验证成功；v1.1.4 的全平台 Release workflow 仍是正式发布门禁。
