@@ -1,7 +1,7 @@
 // swift-tools-version:5.9
 // openhongguo 的 Swift 包，供 App 通过 Swift Package Manager 引用：
 //
-//     .package(url: "https://github.com/xiaobei206/openhongguo.git", from: "1.1.3")
+//     .package(url: "https://github.com/xiaobei206/openhongguo.git", from: "1.1.4")
 //
 // Go 编译出的 OpenhongguoCore.xcframework 从 GitHub Release 下载。本地开发和
 // 测试用 bindings/mobile/ios/Package.swift，它引用 build.sh 生成的 xcframework。
@@ -16,8 +16,8 @@ let package = Package(
     targets: [
         .binaryTarget(
             name: "OpenhongguoCore",
-            url: "https://github.com/xiaobei206/openhongguo/releases/download/v1.1.3/OpenhongguoCore.xcframework.zip",
-            checksum: "dfa655e5d1ed4d75e3a6e206996d7630101a83481aa189f6efc05077dbb86dea"
+            url: "https://github.com/xiaobei206/openhongguo/releases/download/v1.1.4/OpenhongguoCore.xcframework.zip",
+            checksum: "0e598ae91e5843d392ad6389af4620144e495393b3afd373b20f2e2a02dcc9a7"
         ),
         .target(
             name: "Openhongguo",
