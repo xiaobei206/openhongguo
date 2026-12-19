@@ -638,3 +638,30 @@ Actions 仍没有当前代码提交的执行记录，最近的全平台成功 SH
 - 增加兼容原 `Suggest` 的 `SuggestRich`，融合 App 联想和官网直达短剧卡片；官网请求不发送 SDK 账号凭据，并有 1.5 秒超时、连续失败 3 次后熔断 60 秒、非空结果缓存 120 秒与最多 64 个缓存项。
 - 推荐分页支持最近曝光 ID 去重，过滤 ID 数字校验、去重与最多 60 项限制；游标包含过滤 ID，旧 `d1.` 游标因新增字段为可选而继续可读。
 - 全平台生成类型、Go 单元测试、Node/React Native/Flutter 测试、移动核心及 Release 构建分别按实际工作流结果验收；源码 CI 不替代真实线上服务行为验收。
+
+
+## 2026-12-19 — lvguo-core v1.5.0 增量审计与 openhongguo v1.1.4
+
+### 上游基线与核对范围
+
+- 核对时的上游最新发布提交：[`18444f5b9a846f058a4264af429eec64abcd9b70`](https://github.com/Amor5207/lvguo-core/commit/18444f5b9a846f058a4264af429eec64abcd9b70)，发布说明为 `v3.3.6 / core-v1.5.0`，日期为 2026-12-18（UTC）。
+- 收藏/追剧人数的上游实现：[`688b71764c7d4c76fc00d89f9557ce9baaa34173`](https://github.com/Amor5207/lvguo-core/commit/688b71764c7d4c76fc00d89f9557ce9baaa34173)。从 `video_data.followed_cnt` 读取数字或数字字符串，缺失、无效或负值归零。
+- 红果号作品列表：[`c7f5b307239315b3aa6981c47c36c9421fbe2228`](https://github.com/Amor5207/lvguo-core/commit/c7f5b307239315b3aa6981c47c36c9421fbe2228)；播放路线排序参考：[Core 1.1.8 `1b02b38`](https://github.com/Amor5207/lvguo-core/commit/1b02b38efa2c49045174a863134c60c0ec9d6dbf)。
+- 本轮直接对照 `sdk/media.go`、`internal/protocol/parse.go`、`internal/protocol/parse_test.go`、`sdk/model/catalog.go`、`sdk/catalog.go`、`internal/protocol/request.go` 及发布/CI workflow。
+
+### 差异矩阵与处理决定
+
+| 上游能力 | openhongguo 核对结果 | 本轮决定 |
+|---|---|---|
+| 播放路线优先级 `video_tab → single → dynamic → multi → legacy`，空结果重试及受控回退 | `sdk/media.go` 已有相同路线顺序、主备 host、重试和按错误类型回退；`ParsePlayback` 已支持分组/直接 rendition、dynamic 音视频与备用 URL。最近 v1.1.3 已修复 clear `video_tab` 被旧 `gear_des_key/check_info` 误判为受保护内容。 | 已吸收；不重复改路线。 |
+| `detail.collectCount`（`followed_cnt`） | 公共模型已有 `Series.FollowCount` 并映射同一上游字段；差异在 wire 层此前使用严格的 `int64`，数字字符串可能导致整份详情 JSON 解码失败，且未统一钳制负值。 | 在 Go wire parser 中改用现有 `flexInt64` 并将负值归零；加入数字、数字字符串、负值、无效字符串、null、缺失 6 种回归用例。未新增重复的公共字段。 |
+| `user.works` 与 `cast.userId` | 已有 `Person` / `WorkPage` / `Work` 模型、主页/作品响应解析及对应请求体和 SDK 接口。 | 已吸收；本轮不重复实现。 |
+| `videoTypePreferences`（`home` / `foryou`） | 上游该选项面向 Core 的账号级推荐首页/推荐流与初始化配置。当前 `openhongguo.Discover` 是匿名书城 `bookmall/tab` 流程，并非同一路由或账户会话。 | 当前不迁移，避免把未知参数塞入不匹配的 endpoint；须先确认本项目确实实现相应首页推荐接口及上游参数契约。 |
+| 原生 MP4 无损合并、`+faststart`、低内存流式重封装与合并进度 | 这是上游下载器及本地文件任务的 Core 能力；本项目的对应核心职责是 SDK 片库读取、播放地址解析及绑定，没有同等的多集本地下载/合并任务接口。上游仓库标注 GPL-3.0，本仓库为 Apache-2.0。 | 本轮不移植 Rust 实现，也不凭空引入下载器子系统；若未来加入本地多集 MP4 合并，应另立接口、测试和许可证审查。 |
+| 电视端续播、详情 UI、海报角标及弹幕设置 | 属于上游宿主应用 UI，而非 Go SDK 协议核心。 | 不适用于本仓库本轮。 |
+
+### 实现与验证记录
+
+- 本轮修改 `internal/protocol/parse.go`：`wireSeriesData.FollowCnt` 改用既有宽容整数解析类型，`parseSeriesPayload` 将负计数钳制为 0；未改变 DRM/内容密钥、签名算法、请求身份或播放路由。
+- 本轮在 `internal/protocol/parse_test.go` 增加 6 种 `followed_cnt` JSON 形态的解析回归测试。
+- 源码变更：[`68dce5d309d0d4f157c426c0093e22667d587687`](https://github.com/xiaobei206/openhongguo/commit/68dce5d309d0d4f157c426c0093e22667d587687)；测试变更：[`3aaf5ebf68eff9c0088283cfd3168b215e1815a8`](https://github.com/xiaobei206/openhongguo/commit/3aaf5ebf68eff9c0088283cfd3168b215e1815a8)。写入本文时，该测试提交的 GitHub Actions `ci` 尚在排队/执行中；应以实际 CI 结果及 v1.1.4 发布工作流的构建/测试结果更新验证状态，不能把源码审阅等同于线上或实机验证成功。
