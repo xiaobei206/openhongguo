@@ -1280,7 +1280,6 @@ func TestParsePlaybackChecksNextGroupWhenDynamicGroupOmitsEpisode(t *testing.T) 
 	}
 }
 
-
 func TestParseSeriesFollowedCountAcceptsNumericStringsAndClampsNegative(t *testing.T) {
 	tests := []struct {
 		name     string
