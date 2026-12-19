@@ -78,7 +78,7 @@ func (f *flexInt) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-// flexInt64 reads a JSON number or a numeric string for unix-second fields.
+// flexInt64 reads integer-like JSON numbers and numeric strings; invalid optional values stay zero.
 type flexInt64 int64
 
 func (f *flexInt64) UnmarshalJSON(b []byte) error {
@@ -540,7 +540,7 @@ type wireSeriesData struct {
 	CreateTime  int64         `json:"create_time"`
 	HotScore    int64         `json:"hot_score"`
 	PlayCount   int64         `json:"series_play_cnt"`
-	FollowCnt   int64         `json:"followed_cnt"`
+	FollowCnt   flexInt64     `json:"followed_cnt"`
 	DiggCnt     int64         `json:"digg_cnt"`
 	ContentTyp  int           `json:"content_type"`
 	Platform    int           `json:"video_platform"`
@@ -632,7 +632,11 @@ func parseSeriesPayload(payload wireSeriesPayload) (*model.Series, []model.Episo
 	series.Platform = model.PlatformType(v.Platform)
 	series.Heat = v.HotScore
 	series.PlayCount = v.PlayCount
-	series.FollowCount = v.FollowCnt
+	followCount := int64(v.FollowCnt)
+	if followCount < 0 {
+		followCount = 0
+	}
+	series.FollowCount = followCount
 	series.DiggCount = v.DiggCnt
 	series.RightText = strings.TrimSpace(v.RightText)
 	series.Subtitles = trimAll(v.SubTitles)
