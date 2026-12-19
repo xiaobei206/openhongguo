@@ -1,3 +1,9 @@
+## 1.1.4
+
+- Accept numeric and string-encoded `followed_cnt` values in series details; clamp negative values and treat missing, null, or invalid optional counts as zero instead of failing the entire response parse.
+- Add regression coverage for numeric, numeric-string, negative, invalid-string, null, and missing count forms.
+- No public SDK API/ABI, signature, playback-route, or protected-media key-handling changes.
+
 ## 1.1.3
 
 - Fix false-positive DRM detection for clear video_tab renditions that carry legacy `gear_des_key` or `check_info` metadata without explicit encryption markers.
