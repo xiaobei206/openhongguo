@@ -987,15 +987,15 @@ func TestParseHotSearchAcceptsObjectLynxData(t *testing.T) {
 	}{
 		{
 			name: "object container with nested board",
-			raw: `{"code":0,"data":[{"lynx_data":{"cell_name":"","cell_data":[{"cell_name":"短剧热搜榜","video_data":[{"series_id":"7100000000000811","title":"对象格式热搜","content_type":1,"episode_cnt":12,"card_tips":"9万热搜值","rec_text":"10万热度"}]}]}}]}`,
+			raw:  `{"code":0,"data":[{"lynx_data":{"cell_name":"","cell_data":[{"cell_name":"短剧热搜榜","video_data":[{"series_id":"7100000000000811","title":"对象格式热搜","content_type":1,"episode_cnt":12,"card_tips":"9万热搜值","rec_text":"10万热度"}]}]}}]}`,
 		},
 		{
 			name: "object is a board",
-			raw: `{"code":0,"data":[{"lynx_data":{"cell_name":"短剧热搜榜","video_data":[{"series_id":"7100000000000812","title":"直接热搜榜","content_type":1,"episode_cnt":18,"card_tips":"8万热搜值","rec_text":"11万热度"}]}}]}`,
+			raw:  `{"code":0,"data":[{"lynx_data":{"cell_name":"短剧热搜榜","video_data":[{"series_id":"7100000000000812","title":"直接热搜榜","content_type":1,"episode_cnt":18,"card_tips":"8万热搜值","rec_text":"11万热度"}]}}]}`,
 		},
 		{
 			name: "object wraps cells",
-			raw: `{"code":0,"data":[{"lynx_data":{"cells":[{"cell_name":"短剧热搜榜","video_data":[{"series_id":"7100000000000813","title":"包装热搜榜","content_type":1,"episode_cnt":20,"card_tips":"7万热搜值","rec_text":"12万热度"}]}]}}]}`,
+			raw:  `{"code":0,"data":[{"lynx_data":{"cells":[{"cell_name":"短剧热搜榜","video_data":[{"series_id":"7100000000000813","title":"包装热搜榜","content_type":1,"episode_cnt":20,"card_tips":"7万热搜值","rec_text":"12万热度"}]}]}}]}`,
 		},
 	}
 	for _, tt := range tests {
