@@ -1,3 +1,9 @@
+## 1.1.5
+
+- Accept hot-search `lynx_data` as the existing JSON string/array format, a single cell object, or a common object wrapper.
+- Preserve hot-search board/topic extraction when a ranking board is returned directly instead of nested in `cell_data`.
+- Add regression coverage for object containers, direct boards, and wrapped cell lists; no public SDK API or mobile binding ABI changes.
+
 ## 1.1.4
 
 - Accept numeric and string-encoded `followed_cnt` values in series details; clamp negative values and treat missing, null, or invalid optional counts as zero instead of failing the entire response parse.
