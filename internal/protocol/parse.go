@@ -1794,43 +1794,97 @@ func ParseHotSearch(raw []byte) (*model.HotSearch, error) {
 		return out
 	}
 	out := &model.HotSearch{}
+	appendBoard := func(b hotCell) {
+		board := model.HotBoard{Name: b.Name, Items: items(b.Rows)}
+		for _, t := range b.Topics {
+			topic := model.HotTopic{ID: t.ID.String(), Title: t.Title, Query: topicQuery(t.URL)}
+			if len(t.Info) > 0 {
+				topic.Heat = t.Info[0].Content
+			}
+			board.Topics = append(board.Topics, topic)
+		}
+		if len(board.Items) > 0 || len(board.Topics) > 0 {
+			out.Boards = append(out.Boards, board)
+		}
+	}
 	for _, c := range env.Cells {
 		data := bytes.TrimSpace(c.LynxData)
 		if len(data) == 0 || string(data) == "null" {
 			continue
 		}
-		// lynx_data is a string holding JSON; accept it inline as well.
+		// lynx_data is usually a string holding a JSON array, but newer
+		// responses may expose the same payload directly as an object.
 		if data[0] == '"' {
 			var s string
 			if err := json.Unmarshal(data, &s); err != nil {
 				return nil, err
 			}
-			data = []byte(s)
+			data = bytes.TrimSpace([]byte(s))
 		}
+		if len(data) == 0 || string(data) == "null" {
+			continue
+		}
+
 		var cells []hotCell
-		if err := json.Unmarshal(data, &cells); err != nil {
-			return nil, fmt.Errorf("lynx_data: %w", err)
+		switch data[0] {
+		case '[':
+			if err := json.Unmarshal(data, &cells); err != nil {
+				return nil, fmt.Errorf("lynx_data: %w", err)
+			}
+		case '{':
+			// Some variants wrap the cells in an object; prefer those arrays
+			// when present, then fall back to a single cell object.
+			var wrapper struct {
+				Cells    []hotCell `json:"cells"`
+				CellList []hotCell `json:"cell_list"`
+				Data     []hotCell `json:"data"`
+				Items    []hotCell `json:"items"`
+			}
+			if err := json.Unmarshal(data, &wrapper); err == nil {
+				switch {
+				case len(wrapper.Cells) > 0:
+					cells = wrapper.Cells
+				case len(wrapper.CellList) > 0:
+					cells = wrapper.CellList
+				case len(wrapper.Data) > 0:
+					cells = wrapper.Data
+				case len(wrapper.Items) > 0:
+					cells = wrapper.Items
+				}
+			}
+			if len(cells) == 0 {
+				var cell hotCell
+				if err := json.Unmarshal(data, &cell); err != nil {
+					return nil, fmt.Errorf("lynx_data: %w", err)
+				}
+				if cell.Name == "" && len(cell.Rows) == 0 && len(cell.Topics) == 0 && len(cell.Boards) == 0 {
+					return nil, fmt.Errorf("lynx_data object has no recognized hot-search cell")
+				}
+				cells = []hotCell{cell}
+			}
+		default:
+			return nil, fmt.Errorf("lynx_data: expected JSON array or object")
 		}
+
 		for _, cell := range cells {
+			// A board can arrive either nested under cell_data (the usual
+			// response) or as the lynx_data object itself.
+			isBoard := strings.Contains(cell.Name, "榜") || len(cell.Topics) > 0
 			if len(cell.Rows) > 0 {
-				out.Guesses = append(out.Guesses, items(cell.Rows)...)
+				if isBoard {
+					appendBoard(cell)
+				} else {
+					out.Guesses = append(out.Guesses, items(cell.Rows)...)
+				}
+			} else if isBoard {
+				appendBoard(cell)
 			}
 			for _, rawBoard := range cell.Boards {
 				var b hotCell
 				if err := json.Unmarshal(rawBoard, &b); err != nil {
 					return nil, err
 				}
-				board := model.HotBoard{Name: b.Name, Items: items(b.Rows)}
-				for _, t := range b.Topics {
-					topic := model.HotTopic{ID: t.ID.String(), Title: t.Title, Query: topicQuery(t.URL)}
-					if len(t.Info) > 0 {
-						topic.Heat = t.Info[0].Content
-					}
-					board.Topics = append(board.Topics, topic)
-				}
-				if len(board.Items) > 0 || len(board.Topics) > 0 {
-					out.Boards = append(out.Boards, board)
-				}
+				appendBoard(b)
 			}
 		}
 	}

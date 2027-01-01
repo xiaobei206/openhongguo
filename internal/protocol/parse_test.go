@@ -980,6 +980,40 @@ func TestParseHotSearchReadsLynxLists(t *testing.T) {
 	}
 }
 
+func TestParseHotSearchAcceptsObjectLynxData(t *testing.T) {
+	tests := []struct {
+		name string
+		raw  string
+	}{
+		{
+			name: "object container with nested board",
+			raw: `{"code":0,"data":[{"lynx_data":{"cell_name":"","cell_data":[{"cell_name":"短剧热搜榜","video_data":[{"series_id":"7100000000000811","title":"对象格式热搜","content_type":1,"episode_cnt":12,"card_tips":"9万热搜值","rec_text":"10万热度"}]}]}}]}`,
+		},
+		{
+			name: "object is a board",
+			raw: `{"code":0,"data":[{"lynx_data":{"cell_name":"短剧热搜榜","video_data":[{"series_id":"7100000000000812","title":"直接热搜榜","content_type":1,"episode_cnt":18,"card_tips":"8万热搜值","rec_text":"11万热度"}]}}]}`,
+		},
+		{
+			name: "object wraps cells",
+			raw: `{"code":0,"data":[{"lynx_data":{"cells":[{"cell_name":"短剧热搜榜","video_data":[{"series_id":"7100000000000813","title":"包装热搜榜","content_type":1,"episode_cnt":20,"card_tips":"7万热搜值","rec_text":"12万热度"}]}]}}]}`,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			hot, err := ParseHotSearch([]byte(tt.raw))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(hot.Boards) != 1 || hot.Boards[0].Name != "短剧热搜榜" {
+				t.Fatalf("boards = %+v", hot.Boards)
+			}
+			if len(hot.Boards[0].Items) != 1 || hot.Boards[0].Items[0].Title == "" {
+				t.Fatalf("board items = %+v", hot.Boards[0].Items)
+			}
+		})
+	}
+}
+
 func TestParseShortRankReadsActors(t *testing.T) {
 	res, err := ParseShortRank(fixture(t, "short-rank-actors.json"))
 	if err != nil {
